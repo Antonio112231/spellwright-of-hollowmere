@@ -488,7 +488,8 @@ function skyTexture(){
 function initGL(){
   const cv=$('cv');
   if(!T)throw new Error('three missing');
-  renderer=new T.WebGLRenderer({canvas:cv,antialias:true});
+  // ?stubgl runs everything except the drawing itself, for testing in browsers without 3D
+  renderer=/[?&]stubgl/.test(location.search)?{setPixelRatio(){},shadowMap:{},setSize(){},render(){},clear(){},clearDepth(){},compile(){},domElement:cv,capabilities:{}}:new T.WebGLRenderer({canvas:cv,antialias:true});
   renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;

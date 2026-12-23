@@ -3,11 +3,12 @@ const SB_URL='https://lhbywcejxwfneijqszbl.supabase.co',SB_KEY='sb_publishable_6
 const NET={sb:null,token:'',me:null,state:null,pollT:null,partyCh:null,partyId:null,matchCh:null,live:false,host:false,matchId:null,lastMatch:null,
   out:{fx:[],h:[],k:[]},sendT:null,replaying:false,nid:1,ghosts:{},present:new Set(),lookT:0,err:''};
 let netIdSeq=1;function netId(){return netIdSeq++}
-try{const s=JSON.parse(localStorage.getItem('sw-account')||'null');if(s&&s.token){NET.token=s.token;NET.me={id:s.id,name:s.name}}}catch(e){}
+const ACCT_KEY='sw-account'+((location.search.match(/[?&]acct=(\w+)/)||[])[1]||'');
+try{const s=JSON.parse(localStorage.getItem(ACCT_KEY)||'null');if(s&&s.token){NET.token=s.token;NET.me={id:s.id,name:s.name}}}catch(e){}
 try{if(window.supabase&&window.supabase.createClient)NET.sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false},realtime:{params:{eventsPerSecond:40}}})}catch(e){console.warn(e)}
 async function rpc(fn,args){if(!NET.sb)throw new Error('Online play could not load. Check your connection and reload the page.');const {data,error}=await NET.sb.rpc(fn,args||{});
   if(error){const m=error.message||'Something went wrong.';if(/not signed in/.test(m)){signedOut();throw new Error('Please sign in again.')}throw new Error(m)}return data}
-function saveAccount(){try{localStorage.setItem('sw-account',JSON.stringify(NET.token?{token:NET.token,...NET.me}:null))}catch(e){}}
+function saveAccount(){try{localStorage.setItem(ACCT_KEY,JSON.stringify(NET.token?{token:NET.token,...NET.me}:null))}catch(e){}}
 function signedOut(){NET.token='';NET.me=null;NET.state=null;saveAccount();leavePartyChannel();renderOnline()}
 // ---------- recording what happens in my game, to send ----------
 function netFx(type,...a){if(!NET.live||NET.replaying)return;if(NET.out.fx.length<40)NET.out.fx.push([type,...a.map(v=>typeof v==='number'?Math.round(v*100)/100:v)])}
