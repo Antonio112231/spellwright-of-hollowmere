@@ -19,7 +19,7 @@ function num4(v){return Math.round(v*100)/100}
 function renderWorkshop(){
   renderDList();const d=dsel();if(!d)return;
   $('dname').value=d.name;$('dkind').textContent=d.kind==='creature'?'Creature: summon it with “summon … of my …” in Summon':d.kind==='projectile'?'Projectile: fire it with “launch my … toward …” in Shapes. Its front is the side facing you in Z (+Z). Give it a path in Spell path.':'Building: place it with “build my …” in Build';
-  const spec=d.kind==='creature'?C_SPECIAL:d.kind==='projectile'?P_SPECIAL:S_SPECIAL;$('dspeclab').textContent=d.kind==='projectile'?'Trail':'What it does';
+  const spec=d.kind==='creature'?C_SPECIAL:d.kind==='projectile'?P_SPECIAL:S_SPECIAL;$('dspeclab').textContent=d.kind==='projectile'?'Trail':'What it does';$('dcostlab').textContent=d.kind==='projectile'?'Mana it adds each time you launch one':'Mana cost to summon or build one';
   $('dspecial').innerHTML=Object.entries(spec).map(([k,l])=>`<option value="${k}"${d.special===k?' selected':''}>${esc(l)}</option>`).join('');
   const S=STAT[d.kind];
   $('dstats').innerHTML=Object.entries(S).map(([k,[lo,hi,,lab]])=>`<label class="stat"><span>${esc(lab)} <b id="sv_${k}">${d.stats[k]}</b></span><input type="range" id="st_${k}" data-k="${k}" min="${lo}" max="${hi}" step="1" value="${d.stats[k]}"></label>`).join('');

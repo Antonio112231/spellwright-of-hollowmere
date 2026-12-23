@@ -94,14 +94,22 @@ $('tabpath').onclick=()=>{if(typeof showWorkshop==='function'&&wshowing)showWork
 {const ts=$('tabspells').onclick,tw=$('tabwork').onclick;$('tabspells').onclick=()=>{if(pathOn)showPath(false);ts()};$('tabwork').onclick=()=>{if(pathOn)showPath(false);tw()}}
 // two views of the path, 20 m to the target: from above (left and right) and from the side (up and down)
 const PV={D:20};
-function pvMap(cv,view){const w=cv.clientWidth,h=cv.clientHeight,pad=40,x0=pad+30,x1=w-pad-10,ymid=view==='top'?h/2:h-50,k=(x1-x0)/1.2;
+// the view zooms out to fit the whole path and its handles; while a handle is dragged it holds still
+function pvMap(cv,view){
+  if(pathDrag&&pathDrag.cv===cv&&pathDrag.M)return pathDrag.M;
+  const w=cv.clientWidth,h=cv.clientHeight,pa=curPath(),ax=view==='top'?1:2;
+  let fx0=-.08,fx1=1.12,vy0=view==='top'?-.2:0,vy1=.2;
+  const add=(f,v)=>{fx0=Math.min(fx0,f);fx1=Math.max(fx1,f);vy0=Math.min(vy0,v);vy1=Math.max(vy1,v)};
+  add(pa.p1[0],pa.p1[ax]);add(pa.p2[0],pa.p2[ax]);add(1,pa.end[ax-1]);for(let i=0;i<=40;i++){const q=pathPoint(pa,i/40);add(q[0],q[ax])}
+  const L=60,R=30,T=34,B=view==='top'?34:56,k=Math.min((w-L-R)/(fx1-fx0),(h-T-B)/Math.max(.25,vy1-vy0));
+  const x0=L-fx0*k+((w-L-R)-(fx1-fx0)*k)/2,ymid=view==='top'?T+vy1*k+((h-T-B)-(vy1-vy0)*k)/2:h-B+vy0*k;
   return{w,h,toX:f=>x0+f*k,toY:v=>ymid-v*k,fromX:X=>(X-x0)/k,fromY:Y=>(ymid-Y)/k,k,x0,ymid}}
 function drawPaths(){for(const v of['top','side'])drawPathView($(v==='top'?'ptop':'pside'),v)}
 function drawPathView(cv,view){
   if(!cv)return;const r=Math.min(2,devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;if(cv.width!==W*r||cv.height!==H*r){cv.width=W*r;cv.height=H*r}
   const x=cv.getContext('2d');if(!x)return;x.setTransform(r,0,0,r,0,0);const M=pvMap(cv,view),pa=curPath(),ax=view==='top'?1:2;
   x.fillStyle='#10141c';x.fillRect(0,0,W,H);
-  x.strokeStyle='#ffffff10';x.lineWidth=1;for(let m=-20;m<=30;m+=2){const X=M.toX(m/20);x.beginPath();x.moveTo(X,0);x.lineTo(X,H);x.stroke();const Y=M.toY(m/20);x.beginPath();x.moveTo(0,Y);x.lineTo(W,Y);x.stroke()}
+  x.strokeStyle='#ffffff10';x.lineWidth=1;for(let m=-40;m<=60;m+=2){const X=M.toX(m/20);x.beginPath();x.moveTo(X,0);x.lineTo(X,H);x.stroke();const Y=M.toY(m/20);x.beginPath();x.moveTo(0,Y);x.lineTo(W,Y);x.stroke()}
   if(view==='side'){x.fillStyle='#2a3a24';x.fillRect(0,M.ymid+18,W,H);x.fillStyle='#ffffff60';x.font='11px sans-serif';x.fillText('ground',8,M.ymid+32)}
   // straight line, then the path
   x.setLineDash([5,5]);x.strokeStyle='#ffffff40';x.beginPath();x.moveTo(M.toX(0),M.toY(0));x.lineTo(M.toX(1),M.toY(0));x.stroke();x.setLineDash([]);
@@ -127,7 +135,7 @@ for(const id of['ptop','pside']){const cv=$(id),view=id==='ptop'?'top':'side',ax
   cv.addEventListener('pointerdown',e=>{const M=pvMap(cv,view),pa=curPath(),r=cv.getBoundingClientRect(),X=e.clientX-r.left,Y=e.clientY-r.top;
     const cands=[['p1',pa.p1[0],pa.p1[ax]],['p2',pa.p2[0],pa.p2[ax]],['end',1,pa.end[ax-1]]];let best=null,bd=18;
     for(const [k,f,v] of cands){const d=Math.hypot(M.toX(f)-X,M.toY(v)-Y);if(d<bd){bd=d;best=k}}
-    if(best){pathDrag={k:best,cv,view,ax};cv.setPointerCapture?.(e.pointerId);e.preventDefault()}});
+    if(best){pathDrag={k:best,cv,view,ax,M};cv.setPointerCapture?.(e.pointerId);e.preventDefault()}});
   cv.addEventListener('pointermove',e=>{if(!pathDrag||pathDrag.cv!==cv)return;const M=pvMap(cv,view),pa=curPath(),r=cv.getBoundingClientRect();
     let f=Math.max(-.5,Math.min(2,M.fromX(e.clientX-r.left))),v=Math.max(-1.2,Math.min(1.4,M.fromY(e.clientY-r.top)));
     if(pathDrag.k==='end'){if(pa.snap&&Math.abs(v)<.07)v=0;pa.end[ax-1]=Math.max(-1,Math.min(1,v))}else{const q=pa[pathDrag.k];q[0]=f;q[ax]=v}
