@@ -294,7 +294,7 @@ function act0(b,ctx){
   }
 }
 function wearCostume(k){const c=COSTUMES[k];if(!c)return;const p=st.p;p.cos=k;p.robe=c.robe;p.hat=c.hat;p.hs=c.hs;p.orb=c.orb;lastCol=parseInt(c.orb.slice(1),16);burst3(p.x,1.2,p.z,lastCol,20)}
-function healMe(n){const p=st.p;p.hp=Math.min(p.max,p.hp+n);num(p.x,2.2,p.z,`+${Math.round(n)}`,'#7dffb0');burst3(p.x,1,p.z,0x7dffb0,10)}
+function healMe(n){const p=st.p;if(p.dead)return;p.hp=Math.min(p.max,p.hp+n);num(p.x,2.2,p.z,`+${Math.round(n)}`,'#7dffb0');burst3(p.x,1,p.z,0x7dffb0,10)}
 function build(k,x,z,a){
   const o={x,z};clampA(o);
   if(k==='wall'){const pa=a+Math.PI/2;for(let i=-2;i<=2;i++){const q={k,x:o.x+Math.cos(pa)*i*1.8,z:o.z+Math.sin(pa)*i*1.8,r:.9,t:15};clampA(q);st.builds.push(q)}}
@@ -447,6 +447,7 @@ function update(dt){
   for(let i=0;i<st.mons.length;i++)for(let j=i+1;j<st.mons.length;j++){const a=st.mons[i],b=st.mons[j];if(a.remote||b.remote)continue;const d=dist(a,b),need=a.r+b.r;if(d>0&&d<need){const o=(need-d)/2,k=ang(a,b);a.x-=Math.cos(k)*o;a.z-=Math.sin(k)*o;b.x+=Math.cos(k)*o;b.z+=Math.sin(k)*o}}
   st.mons=st.mons.filter(m=>m.hp>0||m.keep||(dropMesh(m),false));
   if(typeof alliesTick==='function')alliesTick(dt);
+  if(p.dead)p.hp=0;
   for(const o of st.orbs){const spd=o.spd||11;o.x+=Math.cos(o.a)*spd*dt;o.z+=Math.sin(o.a)*spd*dt;o.life-=dt;if(typeof portalPass==='function')portalPass(o);
     const hr=o.from?.65:.4;if(o.team===p.team){const m=st.mons.find(m=>m.hp>0&&dist(o,m)<m.r+hr);if(m){o.life=0;actorHurt(m,o.dm,o.from);if(o.fx)o.fx(m);FX.impact(o.x,groundY(o.x,o.z)+1.3,o.z,elemOfCol(o.col),.7)}continue}
     if(!p.dead&&dist(o,p)<p.r+hr&&p.invisT<=0&&!(o.hitT>st.t)){o.life=0;hurtPlayer(o.dm,o.src||null);if(o.fx)o.fx(p);FX.impact(o.x,groundY(o.x,o.z)+1.3,o.z,elemOfCol(o.col||0xb48cff),.7)}
