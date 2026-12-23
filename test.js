@@ -4,8 +4,6 @@
   const NINE=['Boulder sling','Stone wall burst','Storm bubble','Portal loop','Hanging boulder','Mirror veil','Frog curse','Arrow ward','Seeking swords'];
   setTimeout(()=>{for(const n of NINE)if(!spells.some(s=>s.name===n)){const s=norm(clone(PRESETS[n]));s.key='';spells.push(s)}renderSlots();dbg('autotest: '+spells.length+' spells')},500);
   addEventListener('error',e=>dbg('page error '+e.message));
-  addEventListener('pointerdown',e=>{const t=e.target;dbg('press on '+(t.id||t.className||t.tagName)+' '+(t.dataset&&t.dataset.v||''))},true);
-  addEventListener('click',e=>{const t=e.target;dbg('click on '+(t.id||t.className||t.tagName))},true);
   let k=0,lastLog=0,strafe=1,sT=0,cast=0;
   setInterval(()=>{try{
     if(!st||!level||demo)return;const p=st.p;

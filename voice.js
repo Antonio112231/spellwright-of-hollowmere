@@ -3,7 +3,7 @@
 // teams; the two team channels are private: only teammates who picked the same channel hear you.
 const VC_CHANNELS={near:'Nearby',t1:'Team channel 1',t2:'Team channel 2'};
 const VC_RANGE=30; // metres before a nearby voice fades out completely
-const VC={on:false,mic:null,track:null,muted:false,ch:'near',peers:{},state:{},ctx:null,an:null,level:0,stateT:0,noMic:false};
+const VC={slow:{},on:false,mic:null,track:null,muted:false,ch:'near',peers:{},state:{},ctx:null,an:null,level:0,stateT:0,noMic:false};
 const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]};
 function vcLive(){return typeof NET!=='undefined'&&NET.live&&NET.matchCh&&arenaOn()&&level&&level.online}
 function vcSend(kind,to,data){try{NET.matchCh.send({type:'broadcast',event:'v',payload:{kind,from:NET.me.id,to:to||null,data:data||null}})}catch(e){}}
@@ -29,7 +29,7 @@ async function voiceStart(){
   else{VC.noMic=true;banner('No microphone, so you can listen but not talk')}
   VC.track&&(VC.track.enabled=!VC.muted);vcSend('state',null,vcMyState());vcRoute();voiceHud()}
 function voiceStop(){
-  for(const id in VC.peers)vcDrop(id);VC.peers={};VC.state={};
+  for(const id in VC.peers)vcDrop(id);VC.peers={};VC.state={};VC.slow={};
   if(VC.mic){for(const t of VC.mic.getTracks())t.stop()}VC.mic=null;VC.track=null;VC.an=null;
   if(VC.on&&vcLive())vcSend('state',null,{on:false});VC.on=false;VC.asking=false;voiceHud()}
 function voiceMute(){if(!VC.on){voiceStart();return}if(VC.asking)return;if(!VC.track){banner('No microphone, so you can listen but not talk');return}
@@ -77,7 +77,7 @@ function voiceTick(dt){
   VC.stateT-=dt;if(VC.stateT<=0){VC.stateT=5;vcSend('state',null,vcMyState())}
   const me=st.p;
   // a link that has not come up after 20 seconds is started again (by the player with the smaller id)
-  for(const id in VC.peers){const P=VC.peers[id];if(P.pc.connectionState!=='connected'&&Date.now()-P.t0>20000&&NET.me.id<id&&VC.state[id]&&VC.state[id].on){vcDrop(id);vcCall(id).catch(()=>{})}}
+  for(const id in VC.peers){const P=VC.peers[id];if(P.pc.connectionState!=='connected'&&Date.now()-P.t0>20000){VC.slow[id]=1;if(NET.me.id<id&&VC.state[id]&&VC.state[id].on){vcDrop(id);vcCall(id).catch(()=>{})}else P.t0=Date.now()}else if(P.pc.connectionState==='connected')delete VC.slow[id]}
   for(const id in VC.peers){const P=VC.peers[id];if(!P.audio)continue;const s=VC.state[id]||{ch:'near'};let v=0;
     if(s.ch==='near'){const w=vcWhere(id);if(w){const d=Math.hypot(w.x-me.x,w.z-me.z);v=Math.pow(Math.max(0,1-d/VC_RANGE),1.6)}}
     else if(teamOf(id)===myTeam()&&s.ch===VC.ch)v=1;
@@ -93,7 +93,7 @@ function voiceHud(){const el=$('voicebar');if(!el)return;if(!vcLive()){el.hidden
   if(!VC.on){vcSet(el,`<button class="vbtn" data-v="on">Join voice</button><span>${others.length?`${others.length} ${others.length===1?'player is':'players are'} talking. `:''}Press <kbd>M</kbd> to join</span>`);return}
   const talk=VC.track&&!VC.muted&&VC.level>.06;
   const ppl=others.map(([id,s])=>{const r=NET.roster.find(x=>x.id===id),P=VC.peers[id],mate=teamOf(id)===myTeam(),hear=P&&P.vol>.02,c=P?P.pc.connectionState:'new';
-    return`<li class="${hear?'hear':''}">${esc(r?r.name:'Player')} <i>${s.ch==='near'?'nearby':mate?esc(VC_CHANNELS[s.ch].replace('Team channel','team ch.')):'team talk'}${s.muted?', muted':''}${c==='failed'?', can’t connect':c!=='connected'?', connecting':''}</i></li>`}).join('');
+    return`<li class="${hear?'hear':''}">${esc(r?r.name:'Player')} <i>${s.ch==='near'?'nearby':mate?esc(VC_CHANNELS[s.ch].replace('Team channel','team ch.')):'team talk'}${s.muted?', muted':''}${c==='connected'?'':c==='failed'||VC.slow[id]?', can’t connect yet':', connecting'}</i></li>`}).join('');
   vcSet(el,`<div class="vrow"><span class="vdot${talk?' talk':''}"></span><b>${VC.asking?'Allow the microphone…':VC.noMic?'Listening':VC.muted?'Muted':'Talking'}</b>
     <select class="vsel" aria-label="Voice channel">${Object.entries(VC_CHANNELS).map(([k,n])=>`<option value="${k}"${k===VC.ch?' selected':''}>${n}</option>`).join('')}</select>
     <button class="vbtn" data-v="mute">${VC.muted?'Unmute':'Mute'}</button><button class="vbtn" data-v="off">Leave voice</button></div>
