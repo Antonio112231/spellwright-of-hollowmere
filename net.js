@@ -111,6 +111,7 @@ async function joinMatch(P){NET.dz={};NET.dzSent={};
   const roster=buildRoster(P);NET.host=P.leader===NET.me.id;NET.leader=P.leader;NET.roster=roster;NET.ghosts={};NET.present=new Set();
   NET.out={fx:[],h:[],k:[]};
   const ch=NET.sb.channel('swm-'+P.match_id,{config:{broadcast:{self:false,ack:false},presence:{key:NET.me.id}}});NET.matchCh=ch;
+  if(typeof voiceBind==='function')voiceBind(ch);
   ch.on('broadcast',{event:'s'},({payload})=>onPacket(payload))
     .on('presence',{event:'sync'},()=>{const ps=ch.presenceState();NET.present=new Set(Object.keys(ps))})
     .on('presence',{event:'leave'},({key})=>onLeave(key))
@@ -125,6 +126,7 @@ function sendRate(){const n=NET.roster?NET.roster.filter(r=>!r.bot).length:2;ret
 function onLeave(key){if(!NET.live)return;NET.present.delete(key);if(key===NET.leader&&!NET.host){banner('The party leader left the battle');setTimeout(()=>netLeaveMatch(true),2500);return}
   const a=[...st.mons,...st.allies].find(x=>x.id===key);if(a){a.dead=true;a.hp=0;a.left=true;if(A)A.feed.unshift({t:`${a.name} left the battle`,life:5})}}
 function netLeaveMatch(toParty){
+  if(typeof voiceStop==='function')voiceStop();
   clearInterval(NET.sendT);NET.sendT=null;NET.live=false;if(NET.matchCh){try{NET.matchCh.untrack();NET.sb.removeChannel(NET.matchCh)}catch(e){}}NET.matchCh=null;
   for(const k in NET.ghosts)for(const g of NET.ghosts[k].values())ghostDrop(g);NET.ghosts={};
   goHome();if(toParty)showPanel('online');poll();

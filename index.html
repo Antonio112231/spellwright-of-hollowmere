@@ -202,6 +202,10 @@ body.home .bars,body.home .top,body.home #cross,body.home .slots,body.home .hudr
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* team battles and online */
 #feed{position:absolute;top:44px;right:14px;display:grid;gap:4px;justify-items:end;pointer-events:none;font:700 14px "Alegreya Sans",sans-serif;text-shadow:0 1px 3px #000}
+#voicebar{position:fixed;left:12px;top:56px;z-index:30;background:#0b0e14d0;border:1px solid #ffffff22;border-radius:6px;padding:8px 10px;color:#e8ecf2;font:13px sans-serif;max-width:300px;display:grid;gap:5px}#voicebar[hidden]{display:none}
+#voicebar .vrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#voicebar .vbtn,#voicebar .vsel{background:#ffffff14;border:1px solid #ffffff30;color:#fff;border-radius:4px;padding:3px 7px;font:12px sans-serif;cursor:pointer}
+#voicebar .vsel option{color:#000}#voicebar .vdot{width:10px;height:10px;border-radius:50%;background:#666}#voicebar .vdot.talk{background:#6bff9b;box-shadow:0 0 8px #6bff9b}
+#voicebar ul{margin:0;padding:0 0 0 16px}#voicebar li{opacity:.6}#voicebar li.hear{opacity:1;color:#9fffc0}#voicebar i{opacity:.75;font-size:11px}#voicebar .vhelp{opacity:.7;font-size:11px}#voicebar kbd{font-size:10px}
 #feed div{background:#0009;padding:3px 10px;border-right:3px solid var(--gold)}
 .plate{position:absolute;transform:translate(-50%,-100%);display:grid;justify-items:center;gap:2px;pointer-events:none;white-space:nowrap}
 .plate b{font:700 13px Cinzel,serif;letter-spacing:.04em;text-shadow:0 1px 3px #000}
@@ -241,6 +245,7 @@ body.making .stage>*:not(#cv){display:none!important}
   <div id="cross"></div>
   <div class="top"><span id="wavet">Wave 1 of 4</span></div>
   <div id="feed" aria-live="polite"></div>
+  <div id="voicebar" hidden></div>
   <div id="banner"></div>
   <div id="lookhint" hidden>Click the view to look around with the mouse. Press Esc to free the mouse.</div>
   <div class="bars">
@@ -332,6 +337,7 @@ body.making .stage>*:not(#cv){display:none!important}
       <dt>Cast</dt><dd>Each spell casts with its own key or mouse button. The book in your other hand flips to that spell’s page.</dd>
       <dt>Spellbook</dt><dd>Press <kbd>B</kbd> to snap blocks into new spells. Every spell shows its mana cost and its own glyph.</dd>
       <dt>Workshop</dt><dd>Design your own creatures and buildings to summon and build.</dd>
+      <dt>Voice chat</dt><dd>In an online battle, press <kbd>M</kbd> to join voice, and again to mute. <b>Nearby</b> voices get quieter the farther away they are, and both teams hear them. Press <kbd>N</kbd> to switch to <b>Team channel 1</b> or <b>2</b>, which only teammates on the same channel can hear.</dd>
       <dt>Team battle</dt><dd>Your team fights the other team in rounds. If you fall, you watch your team until the next round.</dd>
       <dt>Online</dt><dd>Make an account in Play online, add friends by their wizard name, invite them to your party and start a battle. Custom games use your own maps.</dd>
       <dt>Camera</dt><dd><kbd>V</kbd> switches to a view of yourself.</dd>
@@ -474,6 +480,7 @@ body.making .stage>*:not(#cv){display:none!important}
 <script src="workshop.js"></script>
 <script src="path.js"></script>
 <script src="net.js"></script>
+<script src="voice.js"></script>
 <script src="home.js"></script>
 <script src="maker3d.js"></script>
 <script src="main.js"></script>

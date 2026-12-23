@@ -99,7 +99,7 @@ let P3=null,p3Fail=false;
 // the side number is to your right when it is above zero, the same way the game flies it
 const pvW=(f,l,u)=>new THREE.Vector3(l*PV.D,PV.HAND+u*PV.D,-f*PV.D);
 function p3Init(){
-  if(P3||p3Fail||!window.THREE)return P3;const cv=$('p3d');if(!cv)return null;
+  if(P3||p3Fail||!globalThis.THREE)return P3;const cv=$('p3d');if(!cv)return null;
   try{const T=THREE,r=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true});r.setPixelRatio(Math.min(2,devicePixelRatio||1));
     const sc=new T.Scene();sc.background=new T.Color(0x10141c);sc.fog=new T.Fog(0x10141c,60,120);
     const cam=new T.PerspectiveCamera(50,1,.1,300);
@@ -116,7 +116,7 @@ function p3Init(){
     // the target: a practice dummy with a ring
     const tg=new T.Group(),tm=new T.MeshStandardMaterial({color:0xb8875a,roughness:.9});
     const post=new T.Mesh(new T.CylinderGeometry(.12,.12,1.6,10),tm);post.position.y=.8;tg.add(post);
-    const sack=new T.Mesh(new T.CapsuleGeometry?new T.CapsuleGeometry(.4,.7,6,12):new T.SphereGeometry(.5,12,10),tm);sack.position.y=1.5;tg.add(sack);
+    const sack=new T.Mesh(new T.SphereGeometry(.45,14,10),tm);sack.scale.y=1.5;sack.position.y=1.55;tg.add(sack);
     const ring=new T.Mesh(new T.TorusGeometry(.75,.06,8,40),new T.MeshBasicMaterial({color:0xff6b6b}));ring.position.y=PV.HAND;tg.add(ring);
     tg.position.copy(pvW(1,0,0)).setY(0);sc.add(tg);
     // the path, its shadow on the ground, the handles and their guide lines
@@ -156,8 +156,8 @@ function p3Move(e){if(!P3)return;const d=P3.drag;
 function p3Up(){if(!P3)return;if(P3.drag&&P3.drag.k){P3.drag=null;pathChanged()}else P3.drag=null;P3.cv.style.cursor=''}
 function drawPaths(){if(P3)P3.dirty=true;$('pends').textContent=pathEndText()}
 function pathEndText(){const pa=curPath(),mt=v=>Math.round(Math.abs(v)*PV.D*10)/10,L=[];
-  if(Math.abs(pa.end[0])>1e-3)L.push(`${mt(pa.end[0])} m to the ${pa.end[0]>0?'right':'left'}`);if(Math.abs(pa.end[1])>1e-3)L.push(`${mt(pa.end[1])} m ${pa.end[1]>0?'above':'below'}`);
-  return L.length?`The path ends ${L.join(' and ')} of the target.`:'The path ends right on the target.'}
+  const side=Math.abs(pa.end[0])>1e-3?`${mt(pa.end[0])} m to the ${pa.end[0]>0?'right':'left'} of the target`:'',up=Math.abs(pa.end[1])>1e-3?`${mt(pa.end[1])} m ${pa.end[1]>0?'above':'below'}`:'';
+  return side&&up?`The path ends ${side}, and ${up} it.`:side?`The path ends ${side}.`:up?`The path ends ${up} the target.`:'The path ends right on the target.'}
 function p3Rebuild(){const T=THREE,pa=curPath(),pts=[],sh=[];
   for(let i=0;i<=90;i++){const q=pathPoint(pa,i/90),v=pvW(q[0],q[1],q[2]);pts.push(v);sh.push(new T.Vector3(v.x,.03,v.z))}
   P3.pathLine.geometry.dispose();P3.pathLine.geometry=new T.TubeGeometry(new T.CatmullRomCurve3(pts),120,.14,8,false);P3.pathLine.material.color.setHex(pa.on?0xf0c97a:0x8a8a8a);
