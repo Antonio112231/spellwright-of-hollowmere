@@ -45,7 +45,7 @@ function stepThread(th){
 function castSpell(i){
   if(paused||st.state!=='play')return;
   const sp=spells[i],p=st.p;if(!sp)return;
-  if(p.dead||p.hp<=0)return;if(p.stunT>0||p.frozenT>0||p.bubbleT>0){num(p.x,2.2,p.z,p.bubbleT>0?'Trapped in a bubble':p.frozenT>0?'Frozen':'Stunned','#cfd6ff');return}if(p.morphT>0){num(p.x,1.2,p.z,'Ribbit','#9dff5a');return}
+  if(p.dead||p.hp<=0)return;if(typeof arenaOn==='function'&&arenaOn()&&!arenaFighting())return;if(p.stunT>0||p.frozenT>0||p.bubbleT>0){num(p.x,2.2,p.z,p.bubbleT>0?'Trapped in a bubble':p.frozenT>0?'Frozen':'Stunned','#cfd6ff');return}if(p.morphT>0){num(p.x,1.2,p.z,'Ribbit','#9dff5a');return}
   updateAim();lastCol=spellColor(sp);handPulse=1;
   startSpell(sp,{x:p.x,z:p.z,dir:yaw},0,true);
   if(R3&&hands)try{bookShowSpell([hands.userData.book,wiz.userData.bk],sp,i)}catch(e){}
@@ -319,7 +319,7 @@ function hurtPlayer(d,src){
 }
 function hurtPlayerTick(d){const p=st.p;if(p.dead||demo)return;p.tickAcc=(p.tickAcc||0)+d;if(p.tickAcc>=1){const n=Math.floor(p.tickAcc);p.tickAcc-=n;hurtPlayer(n,p.lastHitBy||null)}}
 // damage to someone in the fight that isn't me: a remote player gets a message, a bot here takes it
-function actorHurt(a,d,by){if(!a||a.hp<=0)return;if(a===st.p){hurtPlayer(d,null);return}if(a.remote){netHit(a,d,false,by);return}a.hp-=d;a.hurtT=.2;num(a.x,groundY(a.x,a.z)+2.4,a.z,`-${Math.round(d)}`,'#ffd6a0');if(a.hp<=0){FX.burst(a.x,groundY(a.x,a.z)+.8,a.z,0x8a5cff,24);if(typeof actorDown==='function')actorDown(a,by)}}
+function actorHurt(a,d,by){if(!a||a.hp<=0)return;if(a===st.p){hurtPlayer(d,null);return}if(a.remote){netHit(a,d,d<1,by);return}if(a.shield>0){const s=Math.min(a.shield,d);a.shield-=s;d-=s;if(d<=0)return}a.hp-=d;a.hurtT=.2;if(d>=1)num(a.x,groundY(a.x,a.z)+2.4,a.z,`-${Math.round(d)}`,'#ffd6a0');if(a.hp<=0){FX.burst(a.x,groundY(a.x,a.z)+.8,a.z,0x8a5cff,24);if(typeof actorDown==='function')actorDown(a,by)}}
 function fireWard(w,dir,tg){const p=st.p,ctx={grp:w.grp,x:p.x,z:p.z,dir,targets:tg,stop:false};w.grp.stop=false;spawnThread(runList(w.body,ctx),ctx)}
 
 // ================= the world each frame =================
@@ -359,7 +359,7 @@ function update(dt){
   const ox=p.x,oz=p.z;p.x+=(fwx*fx+rtx*rx)*sp*dt;p.z+=(fwz*fx+rtz*rx)*sp*dt;
   {const g1=groundY(p.x,p.z);if(g1-g0>Math.max(.6,sp*dt*1.4)&&p.y<g1-g0){p.x=ox;p.z=oz}}
   clampA(p);for(const b of st.blockers)push(p,b);if(typeof objBlock==='function')objBlock(p);
-  p.moving=l>.1;
+  p.moving=l>.1;p.vx=(p.x-ox)/Math.max(dt,1e-3);p.vz=(p.z-oz)/Math.max(dt,1e-3);
   if(p.bubbleT>0){p.vy=0;p.y+=(2.2-p.y)*Math.min(1,dt*3)}
   else if(p.levT>0){p.levT-=dt;p.vy=0;p.y+=(2.6-p.y)*Math.min(1,dt*3);if(Math.random()<.5)burst3(p.x,p.y+.2+groundY(p.x,p.z),p.z,0xc3e6ff,1)}
   else{if(keys.Space&&p.y<=0&&!held){p.vy=p.morphT>0?8:6.5}p.vy-=18*dt;p.y=Math.max(0,p.y+p.vy*dt);if(p.y<=0)p.vy=Math.max(0,p.vy)}
@@ -448,9 +448,9 @@ function update(dt){
   st.mons=st.mons.filter(m=>m.hp>0||m.keep||(dropMesh(m),false));
   if(typeof alliesTick==='function')alliesTick(dt);
   for(const o of st.orbs){const spd=o.spd||11;o.x+=Math.cos(o.a)*spd*dt;o.z+=Math.sin(o.a)*spd*dt;o.life-=dt;if(typeof portalPass==='function')portalPass(o);
-    if(o.team===p.team){const m=st.mons.find(m=>m.hp>0&&dist(o,m)<m.r+.4);if(m){o.life=0;actorHurt(m,o.dm,o.from);if(o.fx)o.fx(m);FX.impact(o.x,groundY(o.x,o.z)+1.3,o.z,elemOfCol(o.col),.7)}continue}
-    if(!p.dead&&dist(o,p)<p.r+.4&&p.invisT<=0&&!(o.hitT>st.t)){o.life=0;hurtPlayer(o.dm,o.src||null);if(o.fx)o.fx(p);FX.impact(o.x,groundY(o.x,o.z)+1.3,o.z,elemOfCol(o.col||0xb48cff),.7)}
-    for(const a of st.allies)if(o.life>0&&a.hp>0&&dist(o,a)<a.r+.4){o.life=0;actorHurt(a,o.dm,o.from);if(o.fx)o.fx(a)}
+    const hr=o.from?.65:.4;if(o.team===p.team){const m=st.mons.find(m=>m.hp>0&&dist(o,m)<m.r+hr);if(m){o.life=0;actorHurt(m,o.dm,o.from);if(o.fx)o.fx(m);FX.impact(o.x,groundY(o.x,o.z)+1.3,o.z,elemOfCol(o.col),.7)}continue}
+    if(!p.dead&&dist(o,p)<p.r+hr&&p.invisT<=0&&!(o.hitT>st.t)){o.life=0;hurtPlayer(o.dm,o.src||null);if(o.fx)o.fx(p);FX.impact(o.x,groundY(o.x,o.z)+1.3,o.z,elemOfCol(o.col||0xb48cff),.7)}
+    for(const a of st.allies)if(o.life>0&&a.hp>0&&dist(o,a)<a.r+hr){o.life=0;actorHurt(a,o.dm,o.from);if(o.fx)o.fx(a)}
     for(const q of st.pets)if(o.life>0&&dist(o,q)<q.r+.4){o.life=0;q.hp-=o.dm}
     if(o.life>0&&typeof objHitWall==='function'&&objHitWall(o))o.life=0;
     for(const b of st.builds)if(o.life>0&&b.k==='wall'&&dist(o,b)<b.r+.3)o.life=0}

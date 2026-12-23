@@ -98,12 +98,12 @@ function wizardAI(m,dt,mates,foesIn){
   const d=Math.hypot(tgt.x-m.x,tgt.z-m.z),a=Math.atan2(tgt.z-m.z,tgt.x-m.x);m.face=a;
   if(m.morphT>0){move(m,a+Math.PI,speed,dt);clampA(m);return}
   let mv=a+m.strafe*Math.PI/2;if(d>15)mv=a+m.strafe*.4;else if(d<8)mv=a+Math.PI-m.strafe*.5;
-  move(m,mv,speed,dt);clampA(m);for(const b of st.blockers)push(m,b);objBlock(m);
+  const ox=m.x,oz=m.z;move(m,mv,speed,dt);clampA(m);for(const b of st.blockers)push(m,b);objBlock(m);m.vx=(m.x-ox)/Math.max(dt,1e-3);m.vz=(m.z-oz)/Math.max(dt,1e-3);
   m.cd-=dt;m.healCd=(m.healCd||0)-dt;m.shCd=(m.shCd||0)-dt;m.blinkCd=(m.blinkCd||0)-dt;
   if(m.hp<35&&m.healCd<=0){m.healCd=12;m.hp=Math.min(m.max,m.hp+25);FX.pillar(m.x,m.z,0x7dffb0,3);netFx('h',m.x,m.z);return}
   if(m.hp<60&&m.shCd<=0){m.shCd=10;m.shield=20;m.shieldT=6;FX.burst(m.x,groundY(m.x,m.z)+1.2,m.z,0x8fe3ff,16)}
   if(d<4.5&&m.blinkCd<=0){m.blinkCd=7;FX.burst(m.x,groundY(m.x,m.z)+1,m.z,0xc3a6ff,14);const k=a+Math.PI+(Math.random()-.5);m.x+=Math.cos(k)*8;m.z+=Math.sin(k)*8;clampA(m);FX.burst(m.x,groundY(m.x,m.z)+1,m.z,0xc3a6ff,14);return}
-  if(m.cd<=0&&d<28){m.cd=1.1+Math.random()*.8;const E=BOT_ELEM[(Math.random()*3)|0],lead=d/22,vx=(tgt.vx||0),vz=(tgt.vz||0);
+  if(m.cd<=0&&d<28){m.cd=1.1+Math.random()*.8;const E=BOT_ELEM[(Math.random()*3)|0],lead=d/22*(.6+Math.random()*.5),vx=(tgt.vx||0),vz=(tgt.vz||0);
     const ax=Math.atan2(tgt.z+vz*lead-m.z,tgt.x+vx*lead-m.x)+(Math.random()-.5)*.12;
     st.orbs.push({x:m.x+Math.cos(ax)*.8,z:m.z+Math.sin(ax)*.8,a:ax,dm:(m.weakT>0?4:8)+Math.round(Math.random()*3),life:1.6,team:m.team,col:E.col,from:m.id,src:m,spd:22,fx:E.fx,mesh:null,nid:netId()});
     FX.light(m.x,groundY(m.x,m.z)+1.6,m.z,E.col,1.5,.15,6)}
