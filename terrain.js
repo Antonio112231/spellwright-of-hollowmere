@@ -1,6 +1,6 @@
 // Spellwright of Hollowmere: sculpted land. A 65 x 65 grid of heights and ground paint covers the island.
-const TN=65,TSPAN=42,TCELL=2*TSPAN/(TN-1); // grid from -42 m to 42 m, one point every 1.3 m
-const TPAINT=[{n:'Grass',c:null},{n:'Stone',c:0x7c7a74},{n:'Sand',c:0xcbb27e},{n:'Snow',c:0xf2f6fa},{n:'Dirt path',c:0x7a5e3c},{n:'Moss',c:0x3d6a2a},{n:'Ash',c:0x3a3230}];
+const TN=65;let TSPAN=42,TCELL=2*TSPAN/(TN-1); // grid from -TSPAN to TSPAN metres; 42 for normal maps, wider for big arenas
+const TPAINT=[{n:'Grass',c:null},{n:'Stone',c:0x7c7a74},{n:'Sand',c:0xcbb27e},{n:'Snow',c:0xf2f6fa},{n:'Dirt path',c:0x7a5e3c},{n:'Moss',c:0x3d6a2a},{n:'Ash',c:0x3a3230},{n:'Lava',c:0xff5a10}];
 const TMAXH=12,TMINH=-4;
 function blankTerrain(){return{h:new Float32Array(TN*TN),p:new Uint8Array(TN*TN)}}
 // the terrain that the world and the rules read right now
@@ -34,7 +34,9 @@ function decodeTerrain(o){
   return T;
 }
 function sanitizeTer(o){if(!o||typeof o!=='object'||typeof o.h!=='string'||o.h.length>40000||(o.p&&(typeof o.p!=='string'||o.p.length>40000)))return null;return encodeTerrain(decodeTerrain(o))}
-function useTerrain(map){TER=decodeTerrain(map&&map.ter)}
+function setArenaSize(r){AR=Math.max(30,Math.min(60,+r||36));TSPAN=AR+6;TCELL=2*TSPAN/(TN-1)}
+function useTerrain(map){setArenaSize(map&&map.r);TER=decodeTerrain(map&&map.ter)}
+function onLava(x,z){return paintAt(x,z)===7&&terrainFade(x,z)>.5}
 // ---------- sculpting brushes (map maker) ----------
 function brush(T,x,z,r,kind,amt,paint){
   const i0=Math.max(0,Math.floor((x-r+TSPAN)/TCELL)),i1=Math.min(TN-1,Math.ceil((x+r+TSPAN)/TCELL)),j0=Math.max(0,Math.floor((z-r+TSPAN)/TCELL)),j1=Math.min(TN-1,Math.ceil((z+r+TSPAN)/TCELL));
@@ -51,4 +53,4 @@ function brush(T,x,z,r,kind,amt,paint){
   }
 }
 // ready-made land shapes for the built-in arenas
-function shapeTerrain(fn){const T=blankTerrain();for(let j=0;j<TN;j++)for(let i=0;i<TN;i++){const x=-TSPAN+i*TCELL,z=-TSPAN+j*TCELL,o=fn(x,z);T.h[tIdx(i,j)]=Math.max(TMINH,Math.min(TMAXH,o.h||0));T.p[tIdx(i,j)]=o.p||0}return encodeTerrain(T)}
+function shapeTerrain(fn,span){const S0=TSPAN,C0=TCELL;TSPAN=span||42;TCELL=2*TSPAN/(TN-1);const T=blankTerrain();for(let j=0;j<TN;j++)for(let i=0;i<TN;i++){const x=-TSPAN+i*TCELL,z=-TSPAN+j*TCELL,o=fn(x,z);T.h[tIdx(i,j)]=Math.max(TMINH,Math.min(TMAXH,o.h||0));T.p[tIdx(i,j)]=o.p||0}TSPAN=S0;TCELL=C0;return encodeTerrain(T)}

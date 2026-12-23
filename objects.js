@@ -66,7 +66,7 @@ function decoyTick(q,dt){
 function objTick(dt){
   const p=st.p;
   for(const o of st.objs){if(o.gone)continue;o.life-=dt;if(o.life<=0){if(o.state!=='shard')FX.burst(o.x,o.y,o.z,0xd8c09a,8);objGone(o);continue}
-    const gy=groundY(o.x,o.z);
+    let gy=groundY(o.x,o.z);
     if(o.state==='held'){o.y+=(o.hy-o.y)*Math.min(1,dt*4);if(o.rise===undefined&&Math.random()<.3)FX.burst(o.x,o.y-.4,o.z,0xc3a6ff,1)}
     else if(o.state==='wall'){o.rise=Math.min(1,(o.rise||0)+dt*2.5);o.y=gy}
     else if(o.state==='frozen'){if(Math.random()<.15)FX.burst(o.x,o.y,o.z,0xbff4ff,1)}
@@ -76,11 +76,12 @@ function objTick(dt){
     else if(o.state==='fly'||o.state==='shard'||o.state==='fall'||o.state==='idle'){
       const g=o.state==='fall'?25:o.state==='idle'?20:(o.g||9);o.vy-=g*dt;o.x+=(o.vx||0)*dt;o.y+=o.vy*dt;o.z+=(o.vz||0)*dt;portalPass(o);
       if(o.state==='fly'||o.state==='shard'){if(Math.random()<.7)FX.trail(o.x,o.y,o.z,o.kind==='fireorb'?'fire':o.kind==='spike'||o.mat==='spike'?'frost':'earth',o.state==='shard'?.35:.9);
-        const hit=ENEMY().find(m=>Math.hypot(m.x-o.x,m.z-o.z)<o.r+m.r+.15&&o.y<groundY(m.x,m.z)+2.4&&!(o.hitT&&o.hitT.get(m)>st.t));
+        const hit=ENEMY().find(m=>Math.hypot(m.x-o.x,m.z-o.z)<o.r+m.r+.15&&o.y<groundY(m.x,m.z)+(m.y||0)+2.4&&o.y>groundY(m.x,m.z)+(m.y||0)-.6&&!(o.hitT&&o.hitT.get(m)>st.t));
         if(hit){if(o.state==='shard'){FX.burst(o.x,o.y,o.z,o.col,6);objRun(o.onhit,hit.x,hit.z,[hit]);objGone(o);continue}
           if(o.looped){(o.hitT||(o.hitT=new Map())).set(hit,st.t+.6);objRun(o.onhit?{...o.onhit}:null,hit.x,hit.z,[hit]);continue}
           objImpact(o,hit);o.state='idle';o.vx*=.2;o.vz*=.2;o.vy=3;o.life=Math.min(o.life,6);continue}
-        if(objHitWall(o)){if(o.state==='shard'){objGone(o);continue}objImpact(o,null);o.state='idle';o.vx=o.vz=0;continue}}
+        if(objHitWall(o)||(typeof shotHitsSolid==='function'&&shotHitsSolid(o,o.y,o.state==='shard'?6:o.kind==='boulder'?45:20))){if(o.state==='shard'){objGone(o);continue}objImpact(o,null);o.state='idle';o.vx=o.vz=0;continue}}
+      {const sf=typeof solidFloor==='function'?solidFloor(o.x,o.z,o.y-o.r+.3):-1e9;if(sf>gy)gy=sf}
       if(o.y<=gy+o.r){o.y=gy+o.r;
         if(o.state==='fly'){objImpact(o,null);o.state='idle';o.vx*=.25;o.vz*=.25;o.vy=0;o.life=Math.min(o.life,6)}
         else if(o.state==='fall'){objImpact(o,null);o.state='idle';o.vy=0;o.vx=o.vz=0;o.life=Math.min(o.life,6)}
@@ -110,7 +111,10 @@ function objTick(dt){
 const OBJ_GEO={};
 function objMesh(o){
   const g=new T.Group();let m;
-  if(o.kind==='boulder'){m=makeRock(Math.abs(o.nid)%5,1.3);m.position.y=-.35}
+  if(o.kind==='boulder'){m=new T.Group();const v=Math.abs(o.nid)%5,b=makeRock(v,1.3);b.scale.set(1.25,1.12,1.18);b.position.y=-.5;m.add(b);
+    const moss=new T.Mesh(new T.IcosahedronGeometry(.55,2),mat('moss',0x4f7a30,{rep:[2,2]}));moss.scale.set(1.1,.35,.9);moss.position.set(.1,.42,0);m.add(moss);
+    for(let i=0;i<4;i++){const c=makeRock((v+i+1)%5,.28);const a=i*1.7;c.position.set(Math.cos(a)*.6,-.2+Math.sin(i)*.25,Math.sin(a)*.6);m.add(c)}
+    const crack=new T.MeshBasicMaterial({color:0x2a2018});for(let i=0;i<3;i++){const c=new T.Mesh(new T.BoxGeometry(.03,.5,.02),crack);const a=i*2.1;c.position.set(Math.cos(a)*.74,.05,Math.sin(a)*.74);c.lookAt(0,0,0);c.rotation.z=.5*i;m.add(c)}}
   else if(o.kind==='rock'||o.kind==='shard'){const s=o.kind==='shard'?(o.mat==='spike'?.35:.45):.6;if(o.mat==='spike'){m=new T.Mesh(new T.OctahedronGeometry(.2,0),new T.MeshStandardMaterial({color:0xbff4ff,emissive:0x2a7aa8,emissiveIntensity:.6,roughness:.2,transparent:true,opacity:.85}))}else{m=makeRock(Math.abs(o.nid)%5,s);m.position.y=-.1}}
   else if(o.kind==='wall'){m=new T.Group();for(let i=-2;i<=2;i++){const w=makeWallSeg(Math.abs(o.nid+i)%4);w.position.x=i*1.15;w.scale.set(1,1.3,1);m.add(w)}}
   else if(o.kind==='sword'){m=new T.Group();const steel=new T.MeshStandardMaterial({color:0xdfe8ff,metalness:.9,roughness:.2,emissive:0x5a7aff,emissiveIntensity:.5});

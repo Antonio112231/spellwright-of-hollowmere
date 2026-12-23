@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
 
-const AR=36; // island radius in metres
+let AR=36; // island radius in metres (big arenas set their own)
 const MON={
  grub:{n:'Mudgrub',hp:30,sp:3,dm:5,r:.9,col:0x6b5a3a},
  thorn:{n:'Thornling',hp:15,sp:6.5,dm:5,r:.6,col:0x9bbf3b},
@@ -26,7 +26,7 @@ function newGame(lv){
   st={p:{x:0,z:0,y:0,vy:0,r:.5,cos:'azure',robe:'#3b5bd9',hat:'#24307a',hs:'pointy',orb:'#c3a6ff',size:1,sizeTo:1,sizeT:0,glowT:0,glow:'#f2c230',sayT:0,say:'',sparkT:0,levT:0,hp:R.hp,max:R.hp,mana:R.mana,mmax:R.mana,face:0,shield:0,shieldT:0,speedT:0,invisT:0,hurtT:0,regenT:0,boost:0,boostT:0,stealT:0,stunT:0,slowT:0,frozenT:0,burnT:0,poisonT:0,blindT:0,confT:0,weakT:0,bubbleT:0,morphT:0,morph:'',wetT:0,team:0,dead:false,id:'me'},
     mons:[],pets:[],shots:[],orbs:[],runes:[],wards:[],threads:[],builds:[],fxs:[],rains:[],objs:[],portals:[],pwards:[],allies:[],
     wave:0,spawnQ:[],spawnT:0,state:'menu',t:0,baseMax:R.hp,blockers:mapBlockers(level.map)};
-  st.p.x=level.map.start.x;st.p.z=level.map.start.z;useTerrain(level.map);
+  st.p.x=level.map.start.x;st.p.z=level.map.start.z;useTerrain(level.map);st.solids=typeof solidsInit==='function'?solidsInit(level.map):[];
   if(typeof arenaSetup==='function')arenaSetup();
 }
 
@@ -47,13 +47,17 @@ function castSpell(i){
   const sp=spells[i],p=st.p;if(!sp)return;
   if(p.dead||p.hp<=0)return;if(typeof arenaOn==='function'&&arenaOn()&&!arenaFighting())return;if(p.stunT>0||p.frozenT>0||p.bubbleT>0){num(p.x,2.2,p.z,p.bubbleT>0?'Trapped in a bubble':p.frozenT>0?'Frozen':'Stunned','#cfd6ff');return}if(p.morphT>0){num(p.x,1.2,p.z,'Ribbit','#9dff5a');return}
   updateAim();lastCol=spellColor(sp);handPulse=1;
-  startSpell(sp,{x:p.x,z:p.z,dir:yaw},0,true);
+  startSpell(sp,{x:p.x,z:p.z,dir:aim.dir??yaw},0,true);
   if(R3&&hands)try{bookShowSpell([hands.userData.book,wiz.userData.bk],sp,i)}catch(e){}
 }
 function updateAim(){
-  const p=st.p,ey=1.6*p.size+p.y+groundY(p.x,p.z),dx=Math.cos(yaw)*Math.cos(pitch),dy=Math.sin(pitch),dz=Math.sin(yaw)*Math.cos(pitch),fl=Math.max(.001,Math.hypot(dx,dz));
-  let t=40/fl;for(let k=.5;k<=40/fl;k+=.5){if(ey+dy*k<=groundY(p.x+dx*k,p.z+dz*k)){t=k;break}}
-  aim.x=p.x+dx*t;aim.z=p.z+dz*t;aim.y=groundY(aim.x,aim.z);
+  const p=st.p,ey=1.6*p.size+p.y+groundY(p.x,p.z);let dx=Math.cos(yaw)*Math.cos(pitch),dy=Math.sin(pitch),dz=Math.sin(yaw)*Math.cos(pitch);
+  if(typeof aimRay==='function'){const r=aimRay();if(r){dx=r[0];dy=r[1];dz=r[2]}}
+  const fl=Math.max(.001,Math.hypot(dx,dz)),tm=Math.min(120,40/fl);let t=tm,hy=null;
+  for(let k=.5;k<=tm;k+=.5){const x=p.x+dx*k,z=p.z+dz*k,y=ey+dy*k;
+    if(y<=groundY(x,z)||(typeof solidAt==='function'&&solidAt(x,y,z))){t=k;hy=y;break}
+    let hitA=false;for(const m of st.mons){if(m.hp<=0||m.dead||m.invisT>0)continue;if(Math.hypot(m.x-x,m.z-z)<(m.r||.5)+.25){const f=groundY(m.x,m.z)+(m.y||0);if(y>f-.2&&y<f+2.4){hitA=true;break}}}if(hitA){t=k;hy=y;break}}
+  aim.x=p.x+dx*t;aim.z=p.z+dz*t;aim.y=hy!==null?Math.max(hy,groundY(aim.x,aim.z)):groundY(aim.x,aim.z);aim.dir=Math.atan2(dz,dx);
 }
 function startSpell(sp,o,depth,top){
   const p=st.p,c=spellCost(sp).total;
@@ -170,7 +174,7 @@ function shape(b,ctx){
   const sub=(x,z,targets)=>{const c2={...ctx,x,z,targets,stop:false};spawnThread(runList(b.in,c2),c2)};
   switch(b.t){
     case'burst':{const R=3+Math.round(N('a'));fxRing(ctx.x,ctx.z,R,col);sub(ctx.x,ctx.z,st.mons.filter(m=>m.hp>0&&dist(m,ctx)<R+m.r));break}
-    case'bolt':st.shots.push({b,ctx,x:ctx.x,z:ctx.z,y:1.3,a:ctx.dir,left:N('r'),area:Math.round(N('a')),homing:b.v.h==='homing',col,mesh:null});break;
+    case'bolt':st.shots.push(shotStart({b,ctx,x:ctx.x,z:ctx.z,a:ctx.dir,left:N('r'),area:Math.round(N('a')),homing:b.v.h==='homing',col,mesh:null,spd:28}));break;
     case'cone':{const R=N('r'),half=.62;fxArc(ctx.x,ctx.z,ctx.dir,R,half,col);
       sub(ctx.x+Math.cos(ctx.dir)*R*.6,ctx.z+Math.sin(ctx.dir)*R*.6,st.mons.filter(m=>m.hp>0&&dist(m,ctx)<R+m.r&&angDiff(ctx.dir,ang(ctx,m))<half+.15));break}
     case'slash':{const R=3.5,half=1.2;fxArc(ctx.x,ctx.z,ctx.dir,R,half,col);
@@ -180,6 +184,9 @@ function shape(b,ctx){
     case'zap':{const R=N('r');let best=null,bd=R;for(const m of st.mons){if(m.hp<=0)continue;const d=dist(m,ctx);if(d<bd+m.r){bd=d;best=m}}
       if(best){fxZap(ctx.x,ctx.z,best.x,best.z);sub(best.x,best.z,[best])}break}
     case'spread':{const R=Math.round(N('a'));fxRing(ctx.x,ctx.z,R,col);sub(ctx.x,ctx.z,st.mons.filter(m=>m.hp>0&&dist(m,ctx)<R+m.r));break}
+    case'myproj':{const d=designByName(b.v.d,'projectile');if(!d){num(ctx.x,2,ctx.z,'That projectile isn’t in your workshop','#cfd6ff');break}
+      const q=P('p'),S=d.stats,a=Math.hypot(q.x-ctx.x,q.z-ctx.z)>.3?ang(ctx,q):ctx.dir,z=designSize(d);
+      st.shots.push(shotStart({b,ctx,x:ctx.x,z:ctx.z,a,left:S.range,area:0,homing:S.homing>0,hom:S.homing,col:designCol(d),design:d,spd:S.speed,grav:S.arc*2.2,bounce:S.bounce,pierce:S.pierce,trail:d.special==='none'?'':d.special,hr:Math.max(0,Math.min(1,z.rad*.45-.2)),mesh:null}));break}
     case'launch':{const o=ctx.obj;if(!o||o.gone){num(ctx.x,2,ctx.z,'Nothing to launch','#cfd6ff');break}const t=posIn(b,'p',ctx);objLaunch(o,t,{b,ctx,col});break}
     case'drop':{const o=ctx.obj;if(!o||o.gone)break;o.state='fall';o.vy=0;o.onhit={b,ctx,col};break}
     case'shatter':{const o=ctx.obj;if(!o||o.gone)break;objShatter(o,Math.round(N('n')),{b,ctx,col});ctx.obj=null;break}
@@ -345,6 +352,22 @@ let demoT=0,demoAng=0;
 function demoTick(dt){const p=st.p;p.hp=p.max;p.mana=p.mmax;demoT-=dt;
   if(st.spawnQ.length<2&&st.mons.length<7)st.spawnQ.push(['grub','thorn','grub','wisp','thorn','brute'][Math.random()*6|0]);
   const m=nearestMon(p,40);if(m){yaw=ang(p,m);pitch=-.05;if(demoT<=0){demoT=1.1+Math.random()*.8;const ok=spells.map((s,i)=>i).filter(i=>{const c=spellCost(spells[i]).total;return c<=p.mana&&c>0});if(ok.length)castSpell(ok[Math.random()*ok.length|0])}}}
+// a body is at the right height to be hit by something flying at height y
+function vOK(y,m){const f=groundY(m.x,m.z)+(m.y||0);return y>f-.45&&y<f+2.4*(m.size||1)+(m.r>1?m.r:0)}
+// a new bolt starts at the caster's hand and heads for the spot you aim at, up or down
+function shotStart(s){const p=st.p,c=s.ctx,mine=Math.hypot(c.x-p.x,c.z-p.z)<.8;s.y=(mine?groundY(p.x,p.z)+p.y:groundY(s.x,s.z))+1.3;
+  if(mine&&aim&&angDiff(s.a,ang(p,aim))<.2){const d=Math.max(1,Math.hypot(aim.x-s.x,aim.z-s.z)),ty=aim.y+(aim.y<=groundY(aim.x,aim.z)+.05?1:0);s.vy=Math.max(-14,Math.min(14,(ty-s.y)/(d/(s.spd||28))))+(s.grav?.5*s.grav*d/(s.spd||28):0)}
+  else if(s.grav)s.vy=0;
+  if(typeof applyPath==='function')applyPath(s);return s}
+// move a bolt one step; false when it ran into the ground or a wall and is finished
+function shotMove(s,dt,step){
+  if(s.path&&typeof pathStep==='function')pathStep(s,dt);
+  else{s.x+=Math.cos(s.a)*step;s.z+=Math.sin(s.a)*step;
+    if(s.vy!==undefined){if(s.grav)s.vy-=s.grav*dt;s.y+=s.vy*dt;if(s.y<groundY(s.x,s.z)+.12){if(s.bounce>0){s.bounce--;s.y=groundY(s.x,s.z)+.13;s.vy=Math.abs(s.vy)*.65+2;FX.impact(s.x,s.y,s.z,s.trail||elemOfCol(s.col),.6)}else{s.done=1;land(s,null);return false}}}
+    else{s.y=Math.max(s.y,groundY(s.x,s.z)+.9);if(s.y>groundY(s.x,s.z)+1.4)s.y-=dt*1.5}}
+  s.left-=step;
+  if(typeof shotHitsSolid==='function'&&shotHitsSolid(s,s.y,25)){if(s.bounce>0){s.bounce--;s.x-=Math.cos(s.a)*step*1.5;s.z-=Math.sin(s.a)*step*1.5;s.a+=Math.PI+(Math.random()-.5)*.6;FX.impact(s.x,s.y,s.z,s.trail||elemOfCol(s.col),.6);return true}s.done=1;land(s,null);return false}
+  return true}
 function update(dt){
   st.t+=dt;const p=st.p;
   for(const k of['stunT','slowT','frozenT','blindT','confT','weakT','bubbleT','morphT','wetT'])p[k]=Math.max(0,(p[k]||0)-dt);
@@ -359,10 +382,13 @@ function update(dt){
   const ox=p.x,oz=p.z;p.x+=(fwx*fx+rtx*rx)*sp*dt;p.z+=(fwz*fx+rtz*rx)*sp*dt;
   {const g1=groundY(p.x,p.z);if(g1-g0>Math.max(.6,sp*dt*1.4)&&p.y<g1-g0){p.x=ox;p.z=oz}}
   clampA(p);for(const b of st.blockers)push(p,b);if(typeof objBlock==='function')objBlock(p);
+  const gS=groundY(p.x,p.z);if(typeof solidPush==='function'&&!p.fly)solidPush(p,gS+p.y,1.8*p.size);const gN=groundY(p.x,p.z),fl=p.fly?-50:Math.max(0,(typeof solidFloor==='function'?solidFloor(p.x,p.z,gN+p.y,p.r):-1e9)-gN);p.floor=fl;
   p.moving=l>.1;p.vx=(p.x-ox)/Math.max(dt,1e-3);p.vz=(p.z-oz)/Math.max(dt,1e-3);
-  if(p.bubbleT>0){p.vy=0;p.y+=(2.2-p.y)*Math.min(1,dt*3)}
-  else if(p.levT>0){p.levT-=dt;p.vy=0;p.y+=(2.6-p.y)*Math.min(1,dt*3);if(Math.random()<.5)burst3(p.x,p.y+.2+groundY(p.x,p.z),p.z,0xc3e6ff,1)}
-  else{if(keys.Space&&p.y<=0&&!held){p.vy=p.morphT>0?8:6.5}p.vy-=18*dt;p.y=Math.max(0,p.y+p.vy*dt);if(p.y<=0)p.vy=Math.max(0,p.vy)}
+  if(p.fly){p.vy=0;p.y+=((keys.Space?1:0)-(keys.ShiftLeft||keys.KeyC?1:0))*10*dt;p.y=Math.max(WATER_Y-gN,Math.min(60,p.y))}
+  else if(p.bubbleT>0){p.vy=0;p.y+=(fl+2.2-p.y)*Math.min(1,dt*3)}
+  else if(p.levT>0){p.levT-=dt;p.vy=0;p.y+=(fl+2.6-p.y)*Math.min(1,dt*3);if(Math.random()<.5)burst3(p.x,p.y+.2+groundY(p.x,p.z),p.z,0xc3e6ff,1)}
+  else{if(keys.Space&&p.y<=fl+.03&&!held){p.vy=p.morphT>0?8:6.5}p.vy-=18*dt;p.y=Math.max(fl,p.y+p.vy*dt);if(p.y<=fl)p.vy=Math.max(0,p.vy)}
+  if(!p.dead&&!p.fly&&p.y<=fl+.05&&fl<.05&&typeof onLava==='function'&&onLava(p.x,p.z)&&!(p.levT>0)){p.burnT=Math.max(p.burnT,1.2);if(Math.random()<.3)burst3(p.x,groundY(p.x,p.z)+.2,p.z,0xff7a2a,2)}
   if(wet)p.wetT=Math.max(p.wetT,1.5);
   if(p.sizeT>0){p.sizeT-=dt;if(p.sizeT<=0)p.sizeTo=1}p.size+=(p.sizeTo-p.size)*Math.min(1,dt*5);p.r=.5*p.size;
   p.glowT=Math.max(0,p.glowT-dt);p.sayT=Math.max(0,p.sayT-dt);p.sparkT=Math.max(0,p.sparkT-dt);
@@ -383,12 +409,13 @@ function update(dt){
   st.threads=st.threads.filter(t=>!t.done);if(st.threads.length>300)st.threads.splice(0,st.threads.length-300);
   // bolts
   for(const s of st.shots){
-    if(s.homing){const t=nearestMon(s,30);if(t){const w=ang(s,t);let d=w-s.a;while(d>Math.PI)d-=6.283;while(d<-Math.PI)d+=6.283;s.a+=Math.max(-5*dt,Math.min(5*dt,d))}}
-    const step=28*dt;s.x+=Math.cos(s.a)*step;s.z+=Math.sin(s.a)*step;s.left-=step;s.y=Math.max(s.y,groundY(s.x,s.z)+.9);if(s.y>groundY(s.x,s.z)+1.4)s.y-=dt*1.5;
+    if(s.homing&&!s.path){const t=nearestMon(s,30);if(t){const w=ang(s,t),k=(s.hom?s.hom*.7:5)*dt;let d=w-s.a;while(d>Math.PI)d-=6.283;while(d<-Math.PI)d+=6.283;s.a+=Math.max(-k,Math.min(k,d));if(s.vy!==undefined&&!s.grav){const ty=groundY(t.x,t.z)+(t.y||0)+1.1;s.vy+=(Math.max(-8,Math.min(8,(ty-s.y)*2))-s.vy)*Math.min(1,dt*2)}}}
+    const step=(s.spd||28)*dt;if(!shotMove(s,dt,step))continue;
     if(typeof portalPass==='function')portalPass(s);
-    const hit=st.mons.find(m=>m.hp>0&&dist(m,s)<m.r+.4&&!(s.hitT&&s.hitT.get(m)>st.t));
+    const hit=st.mons.find(m=>m.hp>0&&dist(m,s)<m.r+.4+(s.hr||0)&&vOK(s.y,m)&&!(s.hitT&&s.hitT.get(m)>st.t));
     const wallHit=typeof objHitWall==='function'&&objHitWall(s);
     if(hit&&s.looped){s.hitT=s.hitT||new Map();s.hitT.set(hit,st.t+.6);land(s,hit)}
+    else if(hit&&s.pierce>0){s.pierce--;s.hitT=s.hitT||new Map();s.hitT.set(hit,st.t+5);land(s,hit)}
     else if(hit){s.done=1;land(s,hit)}else if(wallHit||(s.left<=0&&!s.looped)||Math.hypot(s.x,s.z)>AR+4||(s.looped&&s.loopEnd<st.t)){s.done=1;land(s,null)}
   }
   st.shots=st.shots.filter(s=>!s.done);
@@ -449,9 +476,11 @@ function update(dt){
   if(typeof alliesTick==='function')alliesTick(dt);
   if(p.dead)p.hp=0;
   for(const o of st.orbs){const spd=o.spd||11;o.x+=Math.cos(o.a)*spd*dt;o.z+=Math.sin(o.a)*spd*dt;o.life-=dt;if(typeof portalPass==='function')portalPass(o);
-    const hr=o.from?.65:.4;if(o.team===p.team){const m=st.mons.find(m=>m.hp>0&&dist(o,m)<m.r+hr);if(m){o.life=0;actorHurt(m,o.dm,o.from);if(o.fx)o.fx(m);FX.impact(o.x,groundY(o.x,o.z)+1.3,o.z,elemOfCol(o.col),.7)}continue}
-    if(!p.dead&&dist(o,p)<p.r+hr&&p.invisT<=0&&!(o.hitT>st.t)){o.life=0;hurtPlayer(o.dm,o.src||null);if(o.fx)o.fx(p);FX.impact(o.x,groundY(o.x,o.z)+1.3,o.z,elemOfCol(o.col||0xb48cff),.7)}
-    for(const a of st.allies)if(o.life>0&&a.hp>0&&dist(o,a)<a.r+hr){o.life=0;actorHurt(a,o.dm,o.from);if(o.fx)o.fx(a)}
+    if(o.y===undefined)o.y=groundY(o.x,o.z)+1.4;o.y+=(o.vy||0)*dt;if(o.y<groundY(o.x,o.z)+.15){o.life=0;FX.impact(o.x,groundY(o.x,o.z)+.2,o.z,elemOfCol(o.col||0xb48cff),.6);continue}
+    if(typeof shotHitsSolid==='function'&&shotHitsSolid(o,o.y,8)){o.life=0;FX.impact(o.x,o.y,o.z,elemOfCol(o.col||0xb48cff),.7);continue}
+    const hr=o.from?.65:.4;if(o.team===p.team){const m=st.mons.find(m=>m.hp>0&&dist(o,m)<m.r+hr&&vOK(o.y,m));if(m){o.life=0;actorHurt(m,o.dm,o.from);if(o.fx)o.fx(m);FX.impact(o.x,groundY(o.x,o.z)+1.3,o.z,elemOfCol(o.col),.7)}continue}
+    if(!p.dead&&dist(o,p)<p.r+hr&&vOK(o.y,p)&&p.invisT<=0&&!(o.hitT>st.t)){o.life=0;hurtPlayer(o.dm,o.src||null);if(o.fx)o.fx(p);FX.impact(o.x,groundY(o.x,o.z)+1.3,o.z,elemOfCol(o.col||0xb48cff),.7)}
+    for(const a of st.allies)if(o.life>0&&a.hp>0&&dist(o,a)<a.r+hr&&vOK(o.y,a)){o.life=0;actorHurt(a,o.dm,o.from);if(o.fx)o.fx(a)}
     for(const q of st.pets)if(o.life>0&&dist(o,q)<q.r+.4){o.life=0;q.hp-=o.dm}
     if(o.life>0&&typeof objHitWall==='function'&&objHitWall(o))o.life=0;
     for(const b of st.builds)if(o.life>0&&b.k==='wall'&&dist(o,b)<b.r+.3)o.life=0}
@@ -561,6 +590,7 @@ function mapBlockers(m){const L=[];for(const q of m.props){const P=PROPS[q.t];
 function buildWorld(m){
   const th=THEMES[m.theme]||THEMES.marsh;LEAFPAL=th.leaf;applyTheme(th);useTerrain(m);
   if(W3.g){scene.remove(W3.g);W3.g.traverse(o=>{if(o.geometry&&!o.geometry.userData.shared)o.geometry.dispose()})}
+  if(W3.sun&&W3.sun.shadow){const sc=W3.sun.shadow.camera,e=AR+10;sc.left=-e;sc.right=e;sc.top=e;sc.bottom=-e;sc.updateProjectionMatrix()}
   const G=new T.Group();W3.g=G;scene.add(G);let seed=11;const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
   const cA=new T.Color(th.ground[0]),cB=new T.Color(th.ground[1]),cMoss=new T.Color(th.ground[2]),cPath=new T.Color(th.path),cSand=new T.Color(th.sand),tmp=new T.Color();
   const rings=90,segs=160,gp=[],gc=[],gi=[];W3.islandRings=rings;W3.islandSegs=segs;
@@ -575,8 +605,8 @@ function buildWorld(m){
   const island=new T.Mesh(isl,new T.MeshStandardMaterial({vertexColors:true,roughness:.95}));island.receiveShadow=true;G.add(island);W3.island=island;
   const cliff=new T.Mesh(new T.CylinderGeometry(AR+5,AR+2,3,96,1,true),mat('stone',0x5a4a36,{rep:[30,1]}));cliff.position.y=-2.35;G.add(cliff);
   // grass, coloured by the theme; none grows under walls or rocks
-  const bl=mapBlockers(m),free=(x,z)=>!bl.some(b=>Math.hypot(x-b.x,z-b.z)<b.r)&&!inWater(x,z)&&paintAt(x,z)!==1&&paintAt(x,z)!==3&&paintAt(x,z)!==6;
-  const blade=bladeGeo(),dm=new T.Object3D(),gcol=new T.Color(),N=5200;
+  const bl=mapBlockers(m),sl=(m.solids||[]).filter(o=>!(o.y>0)),free=(x,z)=>!bl.some(b=>Math.hypot(x-b.x,z-b.z)<b.r)&&!sl.some(o=>Math.hypot(x-o.x,z-o.z)<Math.max(o.w,o.d)/2)&&!inWater(x,z)&&paintAt(x,z)!==1&&paintAt(x,z)!==3&&paintAt(x,z)!==6;
+  const blade=bladeGeo(),dm=new T.Object3D(),gcol=new T.Color(),N=Math.min(10000,Math.round(5200*(AR/36)**2));
   const grass=new T.InstancedMesh(blade,new T.MeshStandardMaterial({color:0xffffff,roughness:1,vertexColors:true,side:T.DoubleSide}),N);let gi2=0;
   for(let i=0;i<N*1.3&&gi2<N;i++){const a=r()*6.283,d=Math.sqrt(r())*(AR-1.5),x=Math.cos(a)*d,z=Math.sin(a)*d;if(!free(x,z))continue;dm.position.set(x,groundY(x,z),z);dm.rotation.set((r()-.5)*.5,r()*6.28,(r()-.5)*.5);dm.scale.set(.8+r()*.6,.6+r()*1.2,1);dm.updateMatrix();grass.setMatrixAt(gi2,dm.matrix);
     gcol.setHSL(th.grass[0]+r()*(th.grass[1]-th.grass[0]),th.grass[2]+r()*.2,th.grass[3]+r()*.16);grass.setColorAt(gi2,gcol);gi2++}
@@ -660,11 +690,11 @@ const orbGeo=()=>new T.SphereGeometry(.28,12,10);
 // a bright core with a soft halo, for bolts and orbs
 function glowOrb(col,r){const g=new T.Group();const core=new T.Mesh(new T.SphereGeometry(r*.55,12,10),new T.MeshBasicMaterial({color:0xffffff}));const halo=new T.Mesh(new T.SphereGeometry(r*1.3,14,12),new T.MeshBasicMaterial({color:col,transparent:true,opacity:.55,depthWrite:false,blending:T.AdditiveBlending}));g.add(core,halo);g.userData.halo=halo;scene.add(g);return g}
 function dropMesh(o){if(o.mesh&&scene){scene.remove(o.mesh);o.mesh.traverse(c=>{if(c.geometry&&!c.geometry.userData.shared)c.geometry.dispose()})}o.mesh=null;if(o.bar){o.bar.remove();o.bar=null}}
-function clearScene(){for(const k of['mons','pets','shots','orbs','runes','builds','rains','fxs','objs','portals','allies'])for(const o of st[k]||[])dropMesh(o);$('labels').querySelectorAll('.num').forEach(n=>n.remove());nums.length=0}
+function clearScene(){if(typeof dropSolids==='function')dropSolids();if(typeof dropModes==='function')dropModes();for(const k of['mons','pets','shots','orbs','runes','builds','rains','fxs','objs','portals','allies'])for(const o of st[k]||[])dropMesh(o);$('labels').querySelectorAll('.num').forEach(n=>n.remove());nums.length=0}
 function fxRing(x,z,r,col){netFx('r',x,z,r,col);if(!R3)return;FX.ring(x,z,r,col,.45);const y=groundY(x,z);for(let i=0;i<Math.min(28,r*5);i++){const a=i/(r*5)*6.283;fxP({x:x+Math.cos(a)*r*.3,y:y+.3,z:z+Math.sin(a)*r*.3,vx:Math.cos(a)*r*2.2,vy:.5,vz:Math.sin(a)*r*2.2,life:.4,s0:.35,s1:.05,c0:0xffffff,c1:col,drag:3})}}
 function fxArc(x,z,dir,r,half,col){netFx('a',x,z,dir,r,half,col);if(!R3)return;const el=elemOfCol(col),E=ELEM[el],y=groundY(x,z)+1.2;for(let i=0;i<40;i++){const a=dir+(Math.random()*2-1)*half,sp=r*(1.4+Math.random()*1.4);fxP({x,y,z,vx:Math.cos(a)*sp,vy:(Math.random()-.5)*2,vz:Math.sin(a)*sp,life:.45,s0:.5,s1:.1,c0:E.a,c1:E.b,drag:2.5})}FX.light(x+Math.cos(dir)*2,y,z+Math.sin(dir)*2,E.b,2,.3,r+4);const m=new T.Mesh(new T.CircleGeometry(r,32,-half,half*2),new T.MeshBasicMaterial({color:col,transparent:true,opacity:.45,side:T.DoubleSide,depthWrite:false}));m.rotation.x=-Math.PI/2;m.rotation.z=-dir;m.position.set(x,groundY(x,z)+.1,z);scene.add(m);st.fxs.push({mesh:m,t:.35,T:.35})}
-function fxBoom(x,z,r){netFx('b',x,z,r);if(!R3)return;const y=groundY(x,z);const m=new T.Mesh(new T.SphereGeometry(r,24,16),new T.MeshBasicMaterial({color:0xffb45c,transparent:true,opacity:.55,depthWrite:false,blending:T.AdditiveBlending}));m.position.set(x,y+.5,z);scene.add(m);st.fxs.push({mesh:m,t:.35,T:.35,grow:1});FX.explode(x,y+.4,z,r,'fire')}
-function fxBoomSmall(x,z,r,col){netFx('s',x,z,r,col);if(!R3)return;const el=elemOfCol(col);FX.impact(x,groundY(x,z)+.4,z,el,Math.max(.8,r*.45));if(el==='fire')FX.shake(.08)}
+function fxBoom(x,z,r){netFx('b',x,z,r);if(typeof solidsBlast==='function'&&!(typeof NET!=='undefined'&&NET.replaying))solidsBlast(x,z,r,45);if(!R3)return;const y=groundY(x,z);const m=new T.Mesh(new T.SphereGeometry(r,24,16),new T.MeshBasicMaterial({color:0xffb45c,transparent:true,opacity:.55,depthWrite:false,blending:T.AdditiveBlending}));m.position.set(x,y+.5,z);scene.add(m);st.fxs.push({mesh:m,t:.35,T:.35,grow:1});FX.explode(x,y+.4,z,r,'fire')}
+function fxBoomSmall(x,z,r,col){netFx('s',x,z,r,col);if(typeof solidsBlast==='function'&&!(typeof NET!=='undefined'&&NET.replaying))solidsBlast(x,z,r*.6,15);if(!R3)return;const el=elemOfCol(col);FX.impact(x,groundY(x,z)+.4,z,el,Math.max(.8,r*.45));if(el==='fire')FX.shake(.08)}
 function fxZap(x1,z1,x2,z2,h){fxLightning(x1,groundY(x1,z1)+(h||1.2),z1,x2,groundY(x2,z2)+1.1,z2,0xfff36b,.8)}
 function fxLightning(x1,y1,z1,x2,y2,z2,col,w){netFx('l',x1,y1,z1,x2,y2,z2,col,w);if(!R3)return;FX.lightning(x1,y1,z1,x2,y2,z2,col,w)}
 function fxShake(a){if(R3)FX.shake(a)}
@@ -693,7 +723,7 @@ function render(dt){
   u.orb.material.color.setHex(lastCol);u.orbHalo.material.color.setHex(lastCol);u.light.color.setHex(lastCol);u.robe.color.set(p.robe);
   staffLight.color.setHex(lastCol);staffLight.position.set(camera.position.x+Math.cos(yaw+.5)*.6,camera.position.y-.1,camera.position.z+Math.sin(yaw+.5)*.6);staffLight.intensity=camMode==='third'?0:.45;
   sbookAnimate(dt);const bk=u.book;bookTick(bk,dt);const bo=bk.open;bk.g.position.set(-.46+bo*.3,-.33+bo*.14,-.6-bo*.1);bk.g.rotation.set(-.95+bo*.7,.55-bo*.45,.25-bo*.25);bk.g.scale.setScalar(1-bo*.12);bookTick(w.bk,dt);const wo=w.bk.open;w.bk.g.position.set(-.48-wo*.4,.95+wo*.95,.15-wo*.5);w.bk.g.rotation.set(-.2*wo,-Math.PI/2+wo*Math.PI*1.5,0);
-  handPulse=Math.max(0,handPulse-dt*4);hands.position.set(0,Math.sin(st.t*2)*.01+bob*.3,-handPulse*.12);hands.rotation.x=handPulse*.25;
+  handPulse=Math.max(0,handPulse-dt*4);hands.position.set(0,Math.sin(st.t*2)*.01+bob*.3,-handPulse*.12);hands.rotation.x=handPulse*.25;hands.rotation.y=0;hands.rotation.z=0;if(typeof throwPose==='function')throwPose(hands,dt);
   u.orb.scale.setScalar(1+handPulse*.8);u.orbHalo.scale.setScalar(1+Math.sin(st.t*4)*.15+handPulse);
   const inv=p.invisT>0;hands.traverse(o=>{if(o.material&&o.isMesh){o.material.transparent=true;o.material.opacity=inv?.3:(o===u.orbHalo?.3:1)}});
   // third-person wizard
@@ -720,11 +750,12 @@ function render(dt){
   for(const q of st.pets){if(q.A.wizard){renderDecoy(q,dt);continue}if(!q.mesh)q.mesh=makePet(q);q.mesh.position.x=q.x;q.mesh.position.z=q.z;const qg=groundY(q.x,q.z);q.mesh.position.y=qg;
     if(q.k==='bee'||q.k==='owl'||q.A.flier)q.mesh.position.y=qg+(q.A.flier?1.2:1)+Math.sin(st.t*8+q.x)*.2;else if(q.A.custom)q.mesh.position.y=qg+Math.abs(Math.sin(st.t*8+q.x))*.08;
     q.mesh.rotation.y=Math.PI/2-(q.face||0)}
-  for(const s of st.shots){if(!s.mesh)s.mesh=glowOrb(s.col,.3);s.mesh.position.set(s.x,s.y,s.z);s.mesh.userData.halo.scale.setScalar(1+Math.sin(st.t*30)*.15);FX.trail(s.x,s.y,s.z,elemOfCol(s.col))}
+  for(const s of st.shots){if(!s.mesh)s.mesh=s.design&&typeof designProjMesh==='function'?designProjMesh(s.design):projMesh(s.col,.34);s.mesh.position.set(s.x,s.y,s.z);if(s.design)spinDesign(s,dt);else animProj(s.mesh,s.fa??s.a,dt,s.vy);if(s.trail!=='')FX.trail(s.x,s.y,s.z,s.trail||elemOfCol(s.col),s.design?.8:1.15);if(elemOfCol(s.col)==='fire'&&!s.design&&Math.random()<.5)FX.trail(s.x,s.y,s.z,'fire',.6)}
   for(const r of st.rains){if(!r.mesh)r.mesh=glowOrb(r.col,.5);r.mesh.position.set(r.x,r.y+groundY(r.x,r.z),r.z);FX.trail(r.x,r.y+groundY(r.x,r.z)+.4,r.z,elemOfCol(r.col),1.6)}
-  for(const o of st.orbs){if(!o.mesh)o.mesh=glowOrb(o.col||0xb48cff,.25);o.mesh.position.set(o.x,groundY(o.x,o.z)+1.4,o.z);FX.trail(o.x,groundY(o.x,o.z)+1.4,o.z,elemOfCol(o.col||0xb48cff),.7)}
+  for(const o of st.orbs){if(!o.mesh)o.mesh=projMesh(o.col||0xb48cff,.27);animProj(o.mesh,o.a,dt,o.vy);o.mesh.position.set(o.x,o.y??groundY(o.x,o.z)+1.4,o.z);FX.trail(o.x,o.y??groundY(o.x,o.z)+1.4,o.z,elemOfCol(o.col||0xb48cff),.7)}
   for(const r of st.runes){if(!r.mesh){r.mesh=new T.Mesh(new T.RingGeometry(.6,.9,5),new T.MeshBasicMaterial({color:r.col,side:T.DoubleSide,transparent:true,opacity:.85,blending:T.AdditiveBlending,depthWrite:false}));r.mesh.rotation.x=-Math.PI/2;scene.add(r.mesh)}r.mesh.position.set(r.x,groundY(r.x,r.z)+.06,r.z);r.mesh.rotation.z=st.t}
   for(const b of st.builds){if(!b.mesh)b.mesh=makeBuild(b);b.mesh.position.y=groundY(b.x,b.z);b.mesh.scale.y=Math.max(.01,Math.min(1,b.t*2))}
+  if(typeof renderSolids==='function')renderSolids(dt);if(typeof renderModes==='function')renderModes(dt);
   if(typeof renderObjs==='function')renderObjs(dt);if(typeof renderAllies==='function')renderAllies(dt);if(typeof netRender==='function')netRender(dt);
   sweep();
   for(const f of st.fxs){f.t-=dt;const k=Math.max(0,f.t/f.T);f.mesh.material.opacity=k*.8;if(f.grow)f.mesh.scale.setScalar(1.1-k*.4)}

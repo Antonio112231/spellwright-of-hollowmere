@@ -162,6 +162,7 @@ const B={
  summon:{cat:'summon',kind:'s',L:'summon [n] [a] at [p]',f:{n:fnum(1,1,10),a:menu(Object.fromEntries(Object.keys(ANIMALS).map(k=>[k,ANIMALS[k].n])),'chicken'),p:pos('spot')},c:(N,v)=>summonCost(N('n'),v.a)},
  build:{cat:'build',kind:'s',L:'build a [b] at [p]',f:{b:menu(Object.fromEntries(Object.keys(BUILDS).map(k=>[k,BUILDS[k].n])),'wall'),p:pos('spot')},c:(N,v)=>BUILDS[v.b].c},
  csummon:{cat:'summon',kind:'s',L:'summon [n] of my [d] at [p]',f:{n:fnum(1,1,10),d:{type:'creature'},p:pos('spot')},c:(N,v)=>{const d=designByName(v.d,'creature');if(!d)return 0;const n=Math.round(N('n'));return Math.round(n*designCost(d).total*(1+.15*(n-1))*10)/10}},
+ myproj:{cat:'shapes',kind:'c',L:'launch my [d] toward [p]',f:{d:{type:'projectile'},p:pos('aim')},c:(N,v)=>{const d=designByName(v.d,'projectile');return d?designCost(d).total:2},note:'what’s inside happens where it hits'},
  cbuild:{cat:'build',kind:'s',L:'build my [d] at [p]',f:{d:{type:'structure'},p:pos('spot')},c:(N,v)=>{const d=designByName(v.d,'structure');return d?designCost(d).total:0}},
  // control
  wait:{cat:'control',kind:'s',L:'wait [s] secs',f:{s:fnum(1,0,10)},c:()=>0},
@@ -260,14 +261,15 @@ function spellCost(sp){
   for(const s of sp.scripts){const h=s.list[0];if(!h||B[h.t].kind!=='hat')continue;
     if(h.t==='recv'){const L=[];const c=scriptCost(s,L);lines.push([0,`${textOf(h)} (pays ${rd(c)} each time it runs)`,0,'events']);continue}
     total+=scriptCost(s,lines)}
+  if(sp.path&&sp.path.on&&typeof pathCost==='function'){const c=pathCost(sp.path);lines.push([0,'Custom path for its flying spells',c,'shapes']);total+=c}
   return{total:rd(total),lines};
 }
 function warnings(sp){
   const W=[];const targeted=new Set(['bubble','soak','electrify','morph','dmg','shock','burn','poison','drain','slow','blind','flash','knock','pull','freeze','stun','weaken','confuse']);
   const walk=(list,has)=>{for(const b of list){if(b.t==='target1'||b.t==='targetall')has=true;
     if(targeted.has(b.t)&&!has)W.push(`“${textOf(b)}” has nothing to hit. Put it inside a shape, or use a target block first.`);
-    if(b.in)walk(b.in,has||B[b.t].cat==='shapes'||['launch','drop','shatter','seek'].includes(b.t));if(b.else)walk(b.else,has)}};
-  const dwalk=list=>{for(const b of list){if((b.t==='csummon'||b.t==='cbuild')&&!designByName(b.v.d,b.t==='csummon'?'creature':'structure'))W.push(`The design “${b.v.d||'(none)'}” isn’t in your workshop yet.`);if(b.in)dwalk(b.in);if(b.else)dwalk(b.else)}};
+    if(b.in)walk(b.in,has||B[b.t].cat==='shapes'||['launch','drop','shatter','seek','myproj'].includes(b.t));if(b.else)walk(b.else,has)}};
+  const dwalk=list=>{for(const b of list){if((b.t==='csummon'||b.t==='cbuild'||b.t==='myproj')&&!designByName(b.v.d,b.t==='csummon'?'creature':b.t==='myproj'?'projectile':'structure'))W.push(`The design “${b.v.d||'(none)'}” isn’t in your workshop yet.`);if(b.in)dwalk(b.in);if(b.else)dwalk(b.else)}};
   for(const s of sp.scripts)dwalk(s.list);
   let hats=0;
   for(const s of sp.scripts){const h=s.list[0];if(!h)continue;if(B[h.t].kind==='hat'){hats++;walk(s.list.slice(1),['rune','hurt','near'].includes(h.t))}}
@@ -342,9 +344,10 @@ function sanitizeSpell(s){
   for(const sc of s.scripts.slice(0,30)){const list=(sc.list||[]).map(b=>sanitizeBlock(b,0)).filter(Boolean);if(!list.length)continue;
     list.forEach(cnt);sp.scripts.push({x:Math.max(0,Math.min(1800,+sc.x||20)),y:Math.max(0,Math.min(1800,+sc.y||20)),list})}
   if(count>500||!sp.scripts.length)return null;
+  if(s.path&&typeof sanitizePath==='function')sp.path=sanitizePath(s.path);
   return norm(sp);
 }
 const validKey=k=>typeof k==='string'&&/^(Key[A-Z]|Digit\d|Mouse[0-4]|F\d{1,2}|Shift(Left|Right)|Control(Left|Right)|Alt(Left|Right)|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|Tab|CapsLock|Enter|Numpad\d)$/.test(k);
-function usedDesigns(sp){const out=new Set();const w=list=>{for(const b of list){if((b.t==='csummon'||b.t==='cbuild')&&b.v.d)out.add(b.v.d);if(b.in)w(b.in);if(b.else)w(b.else)}};for(const s of sp.scripts)w(s.list);return designs.filter(d=>out.has(d.name))}
+function usedDesigns(sp){const out=new Set();const w=list=>{for(const b of list){if((b.t==='csummon'||b.t==='cbuild'||b.t==='myproj')&&b.v.d)out.add(b.v.d);if(b.in)w(b.in);if(b.else)w(b.else)}};for(const s of sp.scripts)w(s.list);return designs.filter(d=>out.has(d.name))}
 const encodeSpell=sp=>'SPELL1:'+btoa(unescape(encodeURIComponent(JSON.stringify({...sp,designs:usedDesigns(sp)}))));
 function decodeSpell(t){try{t=String(t).trim();if(t.startsWith('SPELL1:'))t=t.slice(7);const raw=JSON.parse(decodeURIComponent(escape(atob(t))));const s=sanitizeSpell(raw);if(s)s.designs=(Array.isArray(raw.designs)?raw.designs:[]).slice(0,20).map(sanitizeDesign).filter(Boolean);return s}catch(e){return null}}

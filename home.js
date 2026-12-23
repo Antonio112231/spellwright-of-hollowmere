@@ -14,18 +14,27 @@ function playLevel(lv){
   homeOn=false;makerOn=false;demo=false;document.body.classList.remove('home');$('home').hidden=true;$('maker').hidden=true;
   ensureWorld(lv.map);newGame(lv);yaw=-Math.PI/2;pitch=-.12;
   if(lv.kind==='arena'){const mine=lv.roster.find(r=>r.me),n=lv.size||Math.max(...[0,1].map(t=>lv.roster.filter(r=>r.team===t).length));
-    if(lv.online){$('ov').hidden=true;lockMouse();banner(`${lv.name}: get ready`);return}
-    showOv(lv.name,`Team battle, ${n} against ${n}. You fight for ${TEAMS[mine.team].n}. Knock out every wizard on the other team to win a round, and the first team to win ${ROUND_WIN} rounds wins. Health and mana fill up at the start of each round.`,'Begin');return}
+    if(lv.explore){showOv(lv.name,'Walk or fly around this arena with nobody else here. Press G to fly, Space to rise and C to sink. Press P for the menu when you are done.','Start exploring');return}
+    const MD=MODES[lv.mode]||MODES.elim;
+    if(lv.online){$('ov').hidden=true;lockMouse();banner(`${lv.name}: ${MD.n}, get ready`);return}
+    showOv(`${lv.name}: ${MD.n}`,`${n} against ${n}. You fight for ${TEAMS[mine.team].n}. ${MD.d}`,'Begin');return}
   const w=lv.map.waves.length;
   showOv(lv.name,(lv.intro?lv.intro+' ':'')+`${w} wave${w>1?'s':''}. You start with ${lv.map.rules.mana} mana, which refills ${lv.map.rules.regen} a second, and ${lv.map.rules.hp} health.`,'Begin');
 }
 function campNext(){if(!level||level.kind!=='campaign')return null;const i=CAMPAIGN.findIndex(c=>c.id===level.id);return i>=0&&i<CAMPAIGN.length-1?CAMPAIGN[i+1]:null}
 function campLevel(c){return{kind:'campaign',id:c.id,name:c.name,intro:c.intro,map:c.map()}}
 // ---------- menu ----------
-function showPanel(id){for(const p of['arena','online','campaign','maps','how'])$('hp_'+p).hidden=p!==id;document.querySelectorAll('.mi').forEach(b=>b.classList.toggle('on',b.dataset.go===id));
-  if(id==='campaign')renderCamp();if(id==='maps')renderMaps();if(id==='arena')renderArenas();if(id==='online'){renderOnline();poll();schedulePoll()}}
-function renderArenas(){const sel=$('aremap');if(!sel.options.length)sel.innerHTML=ARENAS().map(m=>`<option>${esc(m.name)}</option>`).join('')}
-$('arenago').onclick=()=>playLevel(offlineArena(arenaByName($('aremap').value),+$('aresize').value,0));
+function showPanel(id){for(const p of['arena','online','campaign','maps','explore','settings','how'])$('hp_'+p).hidden=p!==id;document.querySelectorAll('.mi').forEach(b=>b.classList.toggle('on',b.dataset.go===id));
+  if(id==='campaign')renderCamp();if(id==='maps')renderMaps();if(id==='arena')renderArenas();if(id==='explore')renderExplore();if(id==='settings')renderSettings();if(id==='online'){renderOnline();poll();schedulePoll()}}
+function renderArenas(){const sel=$('aremap');if(!sel.options.length)sel.innerHTML=ARENAS().map(m=>`<option>${esc(m.name)}</option>`).join('');
+  const ms=$('aremode');if(!ms.options.length)ms.innerHTML=Object.entries(MODES).map(([k,m])=>`<option value="${k}">${esc(m.n)}</option>`).join('');$('aremoded').textContent=MODES[ms.value].d}
+$('aremode').addEventListener('change',()=>{$('aremoded').textContent=MODES[$('aremode').value].d});
+$('areexplore').onclick=()=>playLevel(exploreLevel(arenaByName($('aremap').value)));
+function renderExplore(){$('explorelist').innerHTML=ARENAS().map((m,i)=>`<div class="frow"><b>${esc(m.name)}</b><span class="tag">${esc((THEMES[m.theme]||{}).n||'')} · ${(m.solids||[]).length} pieces to climb and break</span><button class="sb p" data-ex="${i}">Walk around</button></div>`).join('')}
+$('explorelist').addEventListener('click',e=>{const b=e.target.closest('[data-ex]');if(b)playLevel(exploreLevel(ARENAS()[+b.dataset.ex]))});
+function renderSettings(){for(const r of document.querySelectorAll('input[name=aimmode]'))r.checked=r.value===aimMode}
+document.addEventListener('change',e=>{if(e.target.name==='aimmode')setAimMode(e.target.value)});
+$('arenago').onclick=()=>playLevel(offlineArena(arenaByName($('aremap').value),+$('aresize').value,0,$('aremode').value));
 document.querySelector('.menu').addEventListener('click',e=>{const b=e.target.closest('.mi');if(!b)return;const g=b.dataset.go;
   if(g==='play')playLevel(STAND());
   else if(g==='maker')openMaker(null);

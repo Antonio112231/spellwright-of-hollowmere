@@ -4,9 +4,11 @@ const SHAPES={rbox:'Rounded block',box:'Block',sphere:'Ball',capsule:'Capsule',b
 const FINISH={plain:'Smooth',stone:'Stone',wood:'Wood',bark:'Bark',moss:'Moss',leaf:'Leafy',cloth:'Cloth',fur:'Fur',scales:'Scales',metal:'Metal',crystal:'Crystal',glow:'Glowing'};
 const MAXPARTS=32;
 const C_SPECIAL={none:'Nothing extra',decoy:'Monsters chase it',explode:'Explodes when it falls (20 damage)',healer:'Heals me when I’m close',chill:'Slows what it hits',flier:'Flies over the ground'};
+const P_SPECIAL={fire:'Fire trail',frost:'Frost trail',storm:'Sparks',arcane:'Arcane glow',poison:'Poison mist',water:'Spray',earth:'Dust',life:'Motes of light',none:'No trail'};
 const S_SPECIAL={none:'Just stands there',wall:'Blocks monsters',spikes:'Hurts monsters that touch it',turret:'Shoots the nearest monster',healer:'Heals me when I’m close',chill:'Slows monsters nearby',beacon:'Monsters attack it first'};
 const STAT={
  creature:{hp:[5,200,30,'Health'],dmg:[0,20,3,'Damage per hit'],speed:[0,12,5,'Speed'],range:[0,20,0,'Reach (0 = bites up close)'],life:[3,30,12,'Lasts (secs)']},
+ projectile:{speed:[8,45,24,'Speed'],range:[5,60,25,'Range (m)'],arc:[0,10,0,'Drop (0 flies flat)'],homing:[0,10,0,'Homing (turns toward enemies)'],bounce:[0,3,0,'Bounces off the ground'],pierce:[0,3,0,'Goes through enemies'],spin:[0,20,6,'Spin']},
  structure:{hp:[20,300,80,'Health'],dmg:[0,20,4,'Damage (spikes or shots)'],range:[0,20,10,'Reach'],life:[5,40,15,'Lasts (secs)']},
 };
 let designs=[];
@@ -20,7 +22,9 @@ function designSize(d){
 // cost of one design, with a breakdown
 function designCost(d){
   const s=d.stats,L=[],z=designSize(d);
-  if(d.kind==='creature'){
+  if(d.kind==='projectile'){
+    L.push([`Speed ${s.speed}`,s.speed*.12]);L.push([`Range ${s.range} m`,s.range*.08]);if(s.homing)L.push([`Homing ${s.homing}`,s.homing*1.1]);if(s.bounce)L.push([`${s.bounce} bounce${s.bounce>1?'s':''}`,s.bounce*2.5]);if(s.pierce)L.push([`Goes through ${s.pierce}`,s.pierce*4]);if(s.arc)L.push([`Drops like a lob`,.5]);
+  }else if(d.kind==='creature'){
     L.push(['Health '+s.hp,s.hp/10]);
     if(s.dmg)L.push([`${s.dmg} damage a hit`+(s.range>2?`, from ${s.range} m`:''),s.dmg*.8*(s.range>2?1.3:1)]);
     if(s.speed)L.push(['Speed '+s.speed,s.speed*.35]);
@@ -39,7 +43,7 @@ function designCost(d){
 const designByName=(n,kind)=>designs.find(d=>d.name===n&&(!kind||d.kind===kind));
 function sanitizeDesign(x){
   if(!x||typeof x!=='object')return null;
-  const kind=x.kind==='structure'?'structure':'creature',S=STAT[kind],sp=kind==='creature'?C_SPECIAL:S_SPECIAL;
+  const kind=x.kind==='structure'?'structure':x.kind==='projectile'?'projectile':'creature',S=STAT[kind],sp=kind==='creature'?C_SPECIAL:kind==='projectile'?P_SPECIAL:S_SPECIAL;
   const d={name:String(x.name||'My design').replace(/[<>"'&]/g,'').slice(0,24)||'My design',kind,special:Object.prototype.hasOwnProperty.call(sp,x.special)?x.special:'none',stats:{},parts:[]};
   for(const k in S)d.stats[k]=Math.round(clampN(x.stats&&x.stats[k],S[k][0],S[k][1],S[k][2]));
   for(const p of(Array.isArray(x.parts)?x.parts:[]).slice(0,MAXPARTS)){if(!p||typeof p!=='object')continue;
@@ -49,6 +53,15 @@ function sanitizeDesign(x){
   return d;
 }
 const P=(s,c,w,h,d,x,y,z,f,rx,ry,rz)=>({s,c,w,h,d,x,y,z,f:f||'plain',rx:rx||0,ry:ry||0,rz:rz||0});
+const DEFAULT_PROJECTILES=[
+ {name:'Ember comet',kind:'projectile',special:'fire',stats:{speed:26,range:28,arc:0,homing:0,bounce:0,pierce:0,spin:8},parts:[
+  P('sphere','#fff2c0',.34,.34,.34,0,.5,.18,'glow'),P('blob','#ffb030',.55,.5,.55,0,.5,.12,'glow'),P('blob','#ff5a10',.7,.62,.8,0,.5,0,'glow'),
+  P('cone','#ff7a1a',.45,1.1,.45,0,.5,-.6,'glow',-90),P('cone','#ffcf40',.25,.8,.25,.12,.58,-.5,'glow',-90),P('cone','#ff4a0a',.25,.9,.25,-.12,.45,-.55,'glow',-90)]},
+ {name:'Frost lance',kind:'projectile',special:'frost',stats:{speed:34,range:32,arc:0,homing:0,bounce:0,pierce:1,spin:12},parts:[
+  P('gem','#dff6ff',.22,1.3,.22,0,.5,0,'crystal',90),P('gem','#8fe3ff',.12,.55,.12,.1,.55,-.25,'crystal',90,0,20),P('gem','#8fe3ff',.12,.55,.12,-.1,.45,-.25,'crystal',90,0,-20),P('torus','#bff4ff',.35,.35,.35,0,.5,-.2,'glow')]},
+ {name:'Thorn seed',kind:'projectile',special:'life',stats:{speed:20,range:22,arc:4,homing:3,bounce:2,pierce:0,spin:5},parts:[
+  P('blob','#6a8a2a',.42,.42,.5,0,.5,0,'bark'),P('spike','#3f5a1a',.06,.3,.06,0,.75,0,'bark'),P('spike','#3f5a1a',.06,.3,.06,.2,.45,0,'bark',0,0,-80),P('spike','#3f5a1a',.06,.3,.06,-.2,.45,0,'bark',0,0,80),P('leaf','#7dff6a',.2,.3,.2,0,.62,-.22,'glow',-60)]},
+];
 const DEFAULT_DESIGNS=[
  {name:'Moss golem',kind:'creature',special:'none',stats:{hp:90,dmg:6,speed:3,range:0,life:14},parts:[
   P('rbox','#8a9088',1.15,1.15,.8,0,1.15,0,'stone'),P('rbox','#7d8478',.65,.58,.6,0,2.05,.02,'stone'),P('blob','#5b8a3e',.75,.3,.65,0,2.38,0,'moss'),
@@ -88,7 +101,7 @@ const DEFAULT_DESIGNS=[
   P('sphere','#ffffff',.22,.1,.22,.4,2.05,.25),P('sphere','#ffffff',.2,.1,.2,-.35,2.08,-.25),P('sphere','#ffffff',.18,.1,.18,-.2,2.02,.45),P('sphere','#ffffff',.16,.1,.16,.45,2.0,-.35),
   P('capsule','#f2e6d0',.12,.35,.12,.75,.5,.3),P('dome','#7d5cff',.35,.15,.35,.75,.7,.3,'glow'),P('capsule','#f2e6d0',.1,.28,.1,-.7,.45,-.35),P('dome','#7d5cff',.3,.13,.3,-.7,.6,-.35,'glow')]},
 ];
-function newDesign(kind){return sanitizeDesign(kind==='creature'?{name:'New creature',kind,stats:{},parts:[P('blob','#9b6bff',.8,.75,.8,0,.6,0,'fur'),P('sphere','#ffffff',.18,.18,.12,-.18,.78,.34),P('sphere','#ffffff',.18,.18,.12,.18,.78,.34),P('sphere','#111111',.08,.08,.06,-.18,.78,.4),P('sphere','#111111',.08,.08,.06,.18,.78,.4),P('spike','#7d5cff',.12,.35,.12,-.25,1.05,0,'plain',0,0,20),P('spike','#7d5cff',.12,.35,.12,.25,1.05,0,'plain',0,0,-20)]}:{name:'New building',kind,stats:{},parts:[P('rbox','#a5754a',1.2,1.4,1.2,0,.7,0,'wood'),P('cone','#b0503a',1.6,.9,1.6,0,1.85,0,'plain'),P('box','#ffd27a',.3,.4,.05,0,.8,.6,'glow'),P('cyl','#8d9196',1.4,.15,1.4,0,.07,0,'stone')]})}
+function newDesign(kind){if(kind==='projectile')return sanitizeDesign({name:'New projectile',kind,special:'arcane',stats:{},parts:[P('sphere','#f4e8ff',.3,.3,.3,0,.5,.1,'glow'),P('blob','#a86bff',.55,.55,.6,0,.5,0,'glow'),P('torus','#e6d0ff',.7,.7,.7,0,.5,0,'glow')]});return sanitizeDesign(kind==='creature'?{name:'New creature',kind,stats:{},parts:[P('blob','#9b6bff',.8,.75,.8,0,.6,0,'fur'),P('sphere','#ffffff',.18,.18,.12,-.18,.78,.34),P('sphere','#ffffff',.18,.18,.12,.18,.78,.34),P('sphere','#111111',.08,.08,.06,-.18,.78,.4),P('sphere','#111111',.08,.08,.06,.18,.78,.4),P('spike','#7d5cff',.12,.35,.12,-.25,1.05,0,'plain',0,0,20),P('spike','#7d5cff',.12,.35,.12,.25,1.05,0,'plain',0,0,-20)]}:{name:'New building',kind,stats:{},parts:[P('rbox','#a5754a',1.2,1.4,1.2,0,.7,0,'wood'),P('cone','#b0503a',1.6,.9,1.6,0,1.85,0,'plain'),P('box','#ffd27a',.3,.4,.05,0,.8,.6,'glow'),P('cyl','#8d9196',1.4,.15,1.4,0,.07,0,'stone')]})}
 
 // pets and buildings in the world made from a design
 function designAnimal(d){
@@ -131,3 +144,10 @@ function meshFromParts(parts){
   }
   return g;
 }
+
+// a projectile you designed, flying: centred on its middle, facing +z, the way it flies
+function designCol(d){let best=d.parts[0],bv=0;for(const p of d.parts){const v=partVolume(p);if(v>bv){bv=v;best=p}}return parseInt(best.c.slice(1),16)||0xc3a6ff}
+function designProjMesh(d){
+  const key='pj_'+JSON.stringify(d.parts),outer=new THREE.Group(),inner=tplGroup(key,()=>{const m=meshFromParts(d.parts);const c=new THREE.Vector3(),n=d.parts.length||1;for(const p of d.parts)c.add(new THREE.Vector3(p.x,p.y,p.z));c.multiplyScalar(1/n);m.children.forEach(k=>k.position.sub(c));return m});
+  outer.add(inner);outer.userData.inner=inner;scene.add(outer);return outer}
+function spinDesign(s,dt){const m=s.mesh;if(!m)return;const a=s.fa??s.a;m.rotation.set(0,Math.PI/2-a,0);m.userData.inner.rotation.x=-Math.atan2(s.vy||0,s.spd||20);m.userData.inner.rotation.z+=dt*(s.design.stats.spin||0)}

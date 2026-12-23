@@ -102,3 +102,50 @@ FX.update=function(dt,camera){if(!FX.on)return;
   // screen shake
   FX.shakeA=Math.max(0,FX.shakeA-dt*2.2);const s=FX.shakeA*FX.shakeA*.35;FX.shakeX=(Math.random()-.5)*s;FX.shakeY=(Math.random()-.5)*s;
 };
+// ---------- what flying spells look like: a real fireball, an ice shard, a crackling storm orb ----------
+const PJ={};
+function pjGeo(k,f){if(!PJ[k]){PJ[k]=f();PJ[k].userData.shared=true}return PJ[k]}
+function noisyBall(r,det,amp,seed){const g=new T.IcosahedronGeometry(r,det),p=g.attributes.position,v=new T.Vector3();for(let i=0;i<p.count;i++){v.set(p.getX(i),p.getY(i),p.getZ(i));const n=Math.sin(v.x*7.1+seed)*Math.sin(v.y*6.3+seed*2)*Math.sin(v.z*5.7+seed*.5);v.multiplyScalar(1+n*amp);p.setXYZ(i,v.x,v.y,v.z)}g.computeVertexNormals();g.userData.shared=true;return g}
+const addM=(c,o)=>new T.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,blending:T.AdditiveBlending});
+// col picks the element; r is the size. Local +x points the way the spell flies.
+function projMesh(col,r,el){
+  el=el||elemOfCol(col);const g=new T.Group(),E=ELEM[el]||ELEM.arcane,u={el,spin:[]};g.userData=u;
+  if(el==='fire'){
+    const core=new T.Mesh(pjGeo('pjs',()=>{const x=new T.SphereGeometry(1,16,12);x.userData.shared=true;return x}),new T.MeshBasicMaterial({color:0xfff6d0}));core.scale.setScalar(r*.42);
+    const inner=new T.Mesh(pjGeo('fb1',()=>noisyBall(1,2,.12,1)),addM(0xffb030,.85));inner.scale.setScalar(r*.72);
+    const outer=new T.Mesh(pjGeo('fb2',()=>noisyBall(1,2,.22,4)),addM(0xff4a0a,.45));outer.scale.setScalar(r*1.08);
+    const smoke=new T.Mesh(pjGeo('fb3',()=>noisyBall(1,1,.3,7)),new T.MeshBasicMaterial({color:0x3a2018,transparent:true,opacity:.18,depthWrite:false}));smoke.scale.setScalar(r*1.25);smoke.position.x=-r*.5;
+    g.add(smoke,outer,inner,core);
+    for(let i=0;i<6;i++){const t=new T.Mesh(pjGeo('fbt',()=>{const x=new T.ConeGeometry(.5,1,7);x.rotateZ(Math.PI/2);x.translate(-.5,0,0);x.userData.shared=true;return x}),addM(i%2?0xff7a1a:0xffc040,.5));
+      const a=i/6*6.283;t.position.set(-r*.15,Math.cos(a)*r*.32,Math.sin(a)*r*.32);t.scale.set(r*(1.6+Math.random()*1.2),r*.55,r*.55);g.add(t);u.spin.push(t)}
+    u.flick=[inner,outer];
+  }else if(el==='frost'){
+    const shard=new T.Mesh(pjGeo('ice1',()=>{const x=new T.OctahedronGeometry(1,0);x.scale(2.4,.7,.7);x.userData.shared=true;return x}),new T.MeshStandardMaterial({color:0xdff6ff,emissive:0x3a9ad8,emissiveIntensity:.7,roughness:.08,metalness:.1,transparent:true,opacity:.92,flatShading:true}));shard.scale.setScalar(r*.75);
+    const halo=new T.Mesh(pjGeo('pjs',()=>new T.SphereGeometry(1,16,12)),addM(0x8fe3ff,.28));halo.scale.set(r*1.6,r*1,r*1);
+    g.add(shard,halo);for(let i=0;i<4;i++){const s=new T.Mesh(pjGeo('ice2',()=>{const x=new T.OctahedronGeometry(1,0);x.scale(1.8,.6,.6);x.userData.shared=true;return x}),shard.material);s.scale.setScalar(r*.25);const a=i/4*6.283;s.position.set(-r*.6,Math.cos(a)*r*.6,Math.sin(a)*r*.6);s.rotation.z=.4;g.add(s);u.spin.push(s)}
+    u.roll=shard;
+  }else if(el==='storm'){
+    const core=new T.Mesh(pjGeo('pjs',()=>new T.SphereGeometry(1,16,12)),new T.MeshBasicMaterial({color:0xffffff}));core.scale.setScalar(r*.45);
+    const halo=new T.Mesh(pjGeo('pjs',()=>new T.SphereGeometry(1,16,12)),addM(0xfff36b,.4));halo.scale.setScalar(r*1.15);
+    const cage=new T.Mesh(pjGeo('st1',()=>noisyBall(1,1,.35,3)),new T.MeshBasicMaterial({color:0xfff9c0,wireframe:true,transparent:true,opacity:.9,blending:T.AdditiveBlending,depthWrite:false}));cage.scale.setScalar(r*.9);
+    g.add(halo,cage,core);u.zap=cage;
+  }else if(el==='earth'){
+    const rock=new T.Mesh(pjGeo('rk1',()=>noisyBall(1,1,.25,2)),new T.MeshStandardMaterial({color:0x7a6248,roughness:1,flatShading:true}));rock.scale.setScalar(r*.95);
+    const dust=new T.Mesh(pjGeo('pjs',()=>new T.SphereGeometry(1,16,12)),new T.MeshBasicMaterial({color:0xa08a6a,transparent:true,opacity:.18,depthWrite:false}));dust.scale.set(r*1.8,r*1.2,r*1.2);dust.position.x=-r*.6;
+    g.add(dust,rock);u.roll=rock;
+  }else{
+    const core=new T.Mesh(pjGeo('pjs',()=>new T.SphereGeometry(1,16,12)),new T.MeshBasicMaterial({color:E.a}));core.scale.setScalar(r*.5);
+    const mid=new T.Mesh(pjGeo('ar1',()=>noisyBall(1,2,.1,5)),addM(col,.6));mid.scale.setScalar(r*.85);
+    const halo=new T.Mesh(pjGeo('pjs',()=>new T.SphereGeometry(1,16,12)),addM(E.b,.25));halo.scale.setScalar(r*1.45);
+    g.add(halo,mid,core);
+    if(el==='arcane'){for(let i=0;i<2;i++){const ring=new T.Mesh(pjGeo('arr',()=>{const x=new T.TorusGeometry(1,.06,6,32);x.userData.shared=true;return x}),addM(0xe6d0ff,.8));ring.scale.setScalar(r*1.05);ring.rotation.set(i?1.2:.3,i?.4:1.4,0);g.add(ring);u.spin.push(ring)}}
+    else if(el==='water'||el==='poison'){for(let i=0;i<5;i++){const b=new T.Mesh(pjGeo('pjs',()=>new T.SphereGeometry(1,16,12)),addM(E.a,.5));b.scale.setScalar(r*.16);const a=i*1.3;b.position.set(-r*(.4+i*.18),Math.cos(a)*r*.35,Math.sin(a)*r*.35);g.add(b)}}
+    u.flick=[mid];
+  }
+  g.userData.halo=g.children[0];scene.add(g);return g;
+}
+// make a flying spell look alive: flicker, spin and roll, pointing the way it flies
+function animProj(m,a,dt,vy){const u=m.userData;if(!u)return;m.rotation.set(0,-a,Math.atan2(vy||0,20));
+  const t=st?st.t:0;if(u.flick)u.flick.forEach((f,i)=>{const k=1+Math.sin(t*(30+i*7)+i)*.08+Math.random()*.06;f.scale.multiplyScalar(k/(f.userData.k||1));f.userData.k=k;f.rotation.x+=dt*(4+i*3);f.rotation.y+=dt*3});
+  if(u.spin)u.spin.forEach((s,i)=>{if(u.el==='fire'){s.scale.x*= (1+Math.sin(t*25+i*2)*.06)/(s.userData.k||1);s.userData.k=1+Math.sin(t*25+i*2)*.06}else s.rotation.x+=dt*(5+i)});
+  if(u.roll)u.roll.rotation.z-=dt*10;if(u.zap){u.zap.rotation.set(Math.random()*6,Math.random()*6,Math.random()*6);u.zap.scale.setScalar(u.zap.scale.x*(.85+Math.random()*.3)/(u.zap.userData.k||1));u.zap.userData.k=(.85+Math.random()*.3)}}

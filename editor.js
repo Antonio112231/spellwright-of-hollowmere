@@ -41,7 +41,7 @@ function workspaceToScripts(json){const top=(json&&json.blocks&&json.blocks.bloc
 
 // ---------- block definitions ----------
 function dynOptions(type){
-  const L=type==='var'?sp().vars:type==='list'?sp().lists:type==='msg'?sp().msgs:type==='creature'||type==='structure'?designs.filter(d=>d.kind===type).map(d=>d.name):spells.map(s=>s.name);
+  const L=type==='var'?sp().vars:type==='list'?sp().lists:type==='msg'?sp().msgs:type==='creature'||type==='structure'||type==='projectile'?designs.filter(d=>d.kind===type).map(d=>d.name):spells.map(s=>s.name);
   const o=[...new Set(L)].filter(Boolean).map(x=>[String(x),String(x)]);return o.length?o:[['(none)','(none)']];
 }
 function defineBlocks(){
@@ -96,7 +96,7 @@ function ensureWS(){
       zoom:{controls:true,wheel:true,startScale:.72,maxScale:2,minScale:.35,scaleSpeed:1.15},
       grid:{spacing:40,length:2,colour:'#dfe3e8',snap:false},move:{scrollbars:true,drag:true,wheel:false}});
     for(const [c] of CATS){if(c==='vars'||c==='lists')continue;ws.registerToolboxCategoryCallback('SW_CAT_'+c,()=>{
-      const s=sp(),fill={msg:s.msgs[0],spell:(spells.find(x=>x!==s)||s).name,var:s.vars[0],list:s.lists[0],creature:(designs.find(d=>d.kind==='creature')||{}).name,structure:(designs.find(d=>d.kind==='structure')||{}).name};
+      const s=sp(),fill={msg:s.msgs[0],spell:(spells.find(x=>x!==s)||s).name,var:s.vars[0],list:s.lists[0],creature:(designs.find(d=>d.kind==='creature')||{}).name,structure:(designs.find(d=>d.kind==='structure')||{}).name,projectile:(designs.find(d=>d.kind==='projectile')||{}).name};
       const out=Object.keys(B).filter(t=>B[t].cat===c).map(t=>{const v={};for(const k in B[t].f||{}){const ft=B[t].f[k].type;if(fill[ft])v[k]=fill[ft]}return item(mk(t,v))});
       if(c==='events')out.push({kind:'button',text:'Make a message',callbackkey:'SW_MSG'});return out})}
     ws.registerToolboxCategoryCallback('SW_VARS',()=>{const s=sp(),v=s.vars[0];return[{kind:'button',text:'Make a variable',callbackkey:'SW_VAR'},...s.vars.map(n=>item(mk('getv',{v:n}))),...(v?[item(mk('setv',{v})),item(mk('chv',{v}))]:[])]});
@@ -170,6 +170,7 @@ function openBook(i){
   const ok=ensureWS();
   selectSpell(typeof i==='number'?i:editing);
   if(ok)setTimeout(()=>{try{BL.svgResize(ws)}catch(e){}},0);
+  if(typeof pathOn!=='undefined'&&pathOn)showPath(true);
 }
 function closeBook(){if(bindWait!==null)finishBind(null,false);bookOpen=false;$('book').hidden=true;try{BL&&BL.hideChaff&&BL.hideChaff()}catch(e){}save();renderSlots();if(st.state==='play')paused=wasPaused}
 $('closebook').onclick=closeBook;$('openbook').onclick=()=>openBook();$('ovbook').onclick=()=>openBook();
