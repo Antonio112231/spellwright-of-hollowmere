@@ -1,3 +1,6 @@
+// errors show on the page when the address ends in ?debug, for testing
+const DBG=/[?&]debug/.test(location.search);function dbg(t){if(!DBG)return;let d=document.getElementById('dbg');if(!d){d=document.createElement('pre');d.id='dbg';d.style.cssText='position:fixed;left:0;bottom:0;max-height:40vh;overflow:auto;z-index:99;background:#300c;color:#fdd;font:11px monospace;margin:0;padding:6px;white-space:pre-wrap;max-width:70vw';document.body.appendChild(d)}d.textContent+=t+'\n'}
+addEventListener('error',e=>dbg('ERR '+e.message+' @'+(e.filename||'').split('/').pop()+':'+e.lineno));addEventListener('unhandledrejection',e=>dbg('REJ '+(e.reason&&e.reason.message||e.reason)));
 // Spellwright of Hollowmere: spells list, key bindings, HUD, first-person input and the game loop.
 const STORE='spellwright-v4';
 function load(){try{const s=JSON.parse(localStorage.getItem(STORE));if(Array.isArray(s)&&s.length){const c=s.map(sanitizeSpell).filter(Boolean);if(c.length)return c}}catch(e){}return null}
@@ -131,7 +134,7 @@ function start(d){
   spells=(fromHot&&fromHot.length?fromHot:null)||load()||defaultSpells();
   spells.forEach(norm);
   newGame();renderSlots();
-  let ok3=true;try{initGL();W3.key=mapKey(HOLLOWMERE());new ResizeObserver(resize).observe(cv);resize()}catch(err){R3=null;ok3=false;console.warn(err)}
+  let ok3=true;try{initGL();W3.key=mapKey(HOLLOWMERE());new ResizeObserver(resize).observe(cv);resize()}catch(err){R3=null;ok3=false;console.warn(err);dbg('3D: '+(err&&err.stack||err))}
   goHome();if(!ok3)showOv('3D could not start','Your browser could not start 3D graphics here. Try a recent desktop browser. You can still build spells in the spellbook.','Begin');
   requestAnimationFrame(frame);
   window.__game={get st(){return st},get spells(){return spells},get level(){return level},get demo(){return demo},set demo(v){demo=v},playLevel,goHome,campLevel,CAMPAIGN,openMaker,spellGlyphInfo,get myMaps(){return myMaps},get designs(){return designs},designCost,showWorkshop,get camMode(){return camMode},set camMode(v){camMode=v},spellCost,PRESETS,B,castSpell,castByKey,bindKey,update,render:dt=>R3&&render(dt),steer:(x,y)=>{pad.x=x;pad.y=y},face:(a,p)=>{yaw=a;if(p!==undefined)pitch=p},mk,encodeSpell,decodeSpell,openBook,closeBook,toJSON:typeof spellToWorkspace==='function'?spellToWorkspace:null,fromJSON:typeof workspaceToScripts==='function'?workspaceToScripts:null};
