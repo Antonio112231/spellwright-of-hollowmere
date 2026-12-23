@@ -49,7 +49,7 @@ async function vcOn(m){
     if(!d.on){vcDrop(id);return}
     if(VC.on&&!VC.peers[id]&&NET.me.id<id)await vcCall(id);vcRoute();voiceHud();return}
   if(!VC.on)return;
-  if(m.kind==='offer'){const P=vcPeer(id);await P.pc.setRemoteDescription(m.data);vcAttach(P);const a=await P.pc.createAnswer();await P.pc.setLocalDescription(a);await vcGathered(P.pc);vcSend('answer',id,P.pc.localDescription.toJSON());vcFlushIce(P);return}
+  if(m.kind==='offer'){if(VC.peers[id]&&VC.peers[id].pc.connectionState!=='connected')vcDrop(id);const P=vcPeer(id);await P.pc.setRemoteDescription(m.data);vcAttach(P);const a=await P.pc.createAnswer();await P.pc.setLocalDescription(a);await vcGathered(P.pc);vcSend('answer',id,P.pc.localDescription.toJSON());vcFlushIce(P);return}
   if(m.kind==='answer'){const P=VC.peers[id];if(P&&P.pc.signalingState==='have-local-offer'){await P.pc.setRemoteDescription(m.data);vcFlushIce(P)}return}
   if(m.kind==='ice'){const P=VC.peers[id]||vcPeer(id);if(P.pc.remoteDescription)try{await P.pc.addIceCandidate(m.data)}catch(e){}else P.ice.push(m.data)}
 }
