@@ -56,7 +56,7 @@ function renderOnline(){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('#onlinebox button');if(!b)return;const d=b.dataset;
   if(b.id==='ologout')act$(async()=>{try{await rpc('sw_logout',{p_token:NET.token})}catch(e){}signedOut()});
-  else if(b.id==='faddb')act$(async()=>{const r=await rpc('sw_friend_request',{p_token:NET.token,p_name:$('fadd').value.trim()});onlineMsg(r.msg);await poll()});
+  else if(b.id==='faddb')act$(async()=>{const r=await rpc('sw_friend_request',{p_token:NET.token,p_name:$('fadd').value.trim()});$('fadd').value='';onlineMsg(r.msg);await poll()});
   else if(d.acc)act$(async()=>{await rpc('sw_friend_respond',{p_token:NET.token,p_other:d.acc,p_accept:true});await poll()});
   else if(d.dec)act$(async()=>{await rpc('sw_friend_respond',{p_token:NET.token,p_other:d.dec,p_accept:false});await poll()});
   else if(d.unf){if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Sure?';setTimeout(()=>{b.dataset.arm='';b.textContent='×'},3000);return}act$(async()=>{await rpc('sw_friend_remove',{p_token:NET.token,p_other:d.unf});await poll()})}
