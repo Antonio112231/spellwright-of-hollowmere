@@ -22,7 +22,7 @@ async function act$(fn){if(OS.busy)return;OS.busy=true;try{await fn()}catch(e){o
 function renderOnline(){
   const el=$('onlinebox');if(!el)return;
   if(!NET.sb){el.innerHTML='<p class="help">Online play could not load. Check your connection and reload the page.</p>';return}
-  if(!NET.token){el.innerHTML=`<p class="help">Make an account to add friends, form a party and battle together. Pick any wizard name; you don't need an email.</p>
+  if(!NET.token){if($('oname')&&el.contains($('oname')))return;OS.last='';el.innerHTML=`<p class="help">Make an account to add friends, form a party and battle together. Pick any wizard name; you don't need an email.</p>
    <div class="oform"><label>Wizard name<input id="oname" maxlength="16" autocomplete="username" placeholder="3 to 16 letters or numbers"></label>
    <label>Password<input id="opass" type="password" maxlength="72" autocomplete="current-password" placeholder="at least 6 characters"></label>
    <div class="acts2"><button class="sb p" id="ologin">Sign in</button><button class="sb" id="osignup">Create account</button></div>
@@ -49,8 +49,10 @@ function renderOnline(){
       :`<p class="help">${esc(P.members.find(m=>m.id===P.leader)?.name||'The leader')} picks the game: ${mode==='custom'?'a custom map'+(st0.custom?` (${esc(st0.custom)})`:''):esc(st0.map||'Mirror Isle')}, ${st0.size||3} per team${st0.bots!==false?', rivals fill empty places':''}.</p>`}</div>
      <div class="acts2">${lead?'<button class="sb p" id="pstart">Start the battle</button>':'<span class="help">Waiting for the leader to start.</span>'}<button class="sb" id="pleave">Leave party</button></div>`}
   else party=`<h3>Party</h3><p class="help">Invite an online friend to make a party, or start one and invite them after.</p><div class="acts2"><button class="sb p" id="pnew">Start a party</button></div>`;
-  el.innerHTML=`<div class="ohead">Signed in as <b>${esc(NET.me.name)}</b> <button class="sb" id="ologout">Sign out</button></div>
+  const keep=$('fadd')?$('fadd').value:'';
+  const html=`<div class="ohead">Signed in as <b>${esc(NET.me.name)}</b> <button class="sb" id="ologout">Sign out</button></div>
     ${invs}<div class="ocols"><div><h3>Friends</h3><div class="oadd"><input id="fadd" maxlength="16" placeholder="Wizard name" aria-label="Friend's wizard name"><button class="sb p" id="faddb">Add friend</button></div>${inc}${fr}${out}</div><div>${party}</div></div><p id="omsg" class="${OS.bad?'bad':''}">${esc(OS.msg)}</p>`;
+  if(html===OS.last&&el.querySelector('.ohead'))return;OS.last=html;el.innerHTML=html;if(keep&&$('fadd'))$('fadd').value=keep;
 }
 document.addEventListener('click',e=>{const b=e.target.closest('#onlinebox button');if(!b)return;const d=b.dataset;
   if(b.id==='ologout')act$(async()=>{try{await rpc('sw_logout',{p_token:NET.token})}catch(e){}signedOut()});
@@ -82,7 +84,7 @@ async function poll(){
     if(P&&P.match_id&&P.match_id!==NET.matchId&&P.match_id!==NET.lastMatch&&!NET.live){const age=(Date.now()-Date.parse(P.match_started))/1000;if(age<300)joinMatch(P)}
     const n=NET.state.invites.length+NET.state.incoming.length;const badge=$('obadge');if(badge){badge.textContent=n?String(n):'';badge.hidden=!n}
   }catch(e){NET.err=e.message}
-  if(homeOn&&!$('hp_online').hidden&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#onlinebox')&&document.activeElement.tagName==='INPUT'))renderOnline();
+  if(homeOn&&!$('hp_online').hidden&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#onlinebox')&&/^(INPUT|SELECT)$/.test(document.activeElement.tagName)))renderOnline();
 }
 function schedulePoll(){clearTimeout(NET.pollT);const fast=homeOn&&!$('hp_online').hidden;NET.pollT=setTimeout(async()=>{if(!NET.live||Math.random()<.2)await poll();schedulePoll()},fast?2500:NET.live?15000:8000)}
 schedulePoll();setTimeout(poll,800);
