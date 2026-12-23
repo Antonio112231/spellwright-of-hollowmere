@@ -12,14 +12,14 @@ function showWorkshop(on){
 }
 $('tabspells').onclick=()=>showWorkshop(false);$('tabwork').onclick=()=>showWorkshop(true);
 function renderDList(){
-  $('dlist').innerHTML=designs.map((d,i)=>`<button class="sitem${i===wsel?' on':''}" data-i="${i}"><b>${esc(d.name)}</b><span>${d.kind==='creature'?'Creature':'Building'} · ${designCost(d).total} mana</span></button>`).join('');
+  $('dlist').innerHTML=designs.map((d,i)=>`<button class="sitem${i===wsel?' on':''}" data-i="${i}"><b>${esc(d.name)}</b><span>${d.kind==='creature'?'Creature':d.kind==='projectile'?'Projectile':'Building'} · ${designCost(d).total} mana</span></button>`).join('');
 }
 $('dlist').addEventListener('click',e=>{const b=e.target.closest('.sitem');if(b){wsel=+b.dataset.i;renderWorkshop()}});
 function num4(v){return Math.round(v*100)/100}
 function renderWorkshop(){
   renderDList();const d=dsel();if(!d)return;
-  $('dname').value=d.name;$('dkind').textContent=d.kind==='creature'?'Creature: summon it with “summon … of my …” in Summon':'Building: place it with “build my …” in Build';
-  const spec=d.kind==='creature'?C_SPECIAL:S_SPECIAL;
+  $('dname').value=d.name;$('dkind').textContent=d.kind==='creature'?'Creature: summon it with “summon … of my …” in Summon':d.kind==='projectile'?'Projectile: fire it with “launch my … toward …” in Shapes. Its front is the side facing you in Z (+Z). Give it a path in Spell path.':'Building: place it with “build my …” in Build';
+  const spec=d.kind==='creature'?C_SPECIAL:d.kind==='projectile'?P_SPECIAL:S_SPECIAL;$('dspeclab').textContent=d.kind==='projectile'?'Trail':'What it does';$('dcostlab').textContent=d.kind==='projectile'?'Mana it adds each time you launch one':'Mana cost to summon or build one';
   $('dspecial').innerHTML=Object.entries(spec).map(([k,l])=>`<option value="${k}"${d.special===k?' selected':''}>${esc(l)}</option>`).join('');
   const S=STAT[d.kind];
   $('dstats').innerHTML=Object.entries(S).map(([k,[lo,hi,,lab]])=>`<label class="stat"><span>${esc(lab)} <b id="sv_${k}">${d.stats[k]}</b></span><input type="range" id="st_${k}" data-k="${k}" min="${lo}" max="${hi}" step="1" value="${d.stats[k]}"></label>`).join('');
@@ -51,6 +51,7 @@ $('dparts').addEventListener('change',e=>{if(e.target.tagName==='INPUT'&&e.targe
 $('dparts').addEventListener('click',e=>{const b=e.target.closest('[data-act="del"]');if(!b)return;const d=dsel();if(d.parts.length<=1)return;d.parts.splice(+b.closest('.prow').dataset.i,1);designChanged(true)});
 $('addpart').onclick=()=>{const d=dsel();if(d.parts.length>=MAXPARTS)return;const last=d.parts[d.parts.length-1]||{y:0};d.parts.push({s:'sphere',f:'plain',c:'#ffd23f',w:.4,h:.4,d:.4,x:0,y:Math.min(4,last.y+.5),z:0,rx:0,ry:0,rz:0});designChanged(true)};
 $('newcreature').onclick=()=>{const d=newDesign('creature');d.name=uniqueDesignName(d.name);designs.push(d);wsel=designs.length-1;designChanged(true)};
+$('newproj').onclick=()=>{const d=newDesign('projectile');d.name=uniqueDesignName(d.name);designs.push(d);wsel=designs.length-1;designChanged(true)};
 $('newbuilding').onclick=()=>{const d=newDesign('structure');d.name=uniqueDesignName(d.name);designs.push(d);wsel=designs.length-1;designChanged(true)};
 $('dupdesign').onclick=()=>{const d=clone(dsel());d.name=uniqueDesignName(d.name);designs.push(d);wsel=designs.length-1;designChanged(true)};
 let dDelArm=0;
@@ -72,7 +73,7 @@ function startPreview(){
 }
 function previewWizard(){if(!wpr)return;const p=st&&st.p;const key=p?[p.robe,p.hat,p.hs].join():'';if(wpr.me&&wpr.meKey===key)return;if(wpr.me)wpr.sc.remove(wpr.me);
   const w=buildWizardFigure();const u=w.userData;buildHat(u,p&&p.hs||'pointy');if(p){u.robeM.color.set(p.robe);u.hatM.color.set(p.hat)}w.traverse(o=>{if(o.isMesh)o.castShadow=true});wpr.me=w;wpr.meKey=key;wpr.sc.add(w)}
-function rebuildPreview(){if(!wpr)return;if(wpr.mesh){wpr.sc.remove(wpr.mesh)}const d=dsel();if(!d)return;wpr.mesh=meshFromParts(d.parts);wpr.sc.add(wpr.mesh);const z=designSize(d);wpr.top=z.top;wpr.rad=z.rad;
+function rebuildPreview(){if(!wpr)return;if(wpr.mesh){wpr.sc.remove(wpr.mesh)}const d=dsel();if(!d)return;wpr.mesh=meshFromParts(d.parts);if(d.kind==='projectile')wpr.mesh.position.y=1.1;wpr.sc.add(wpr.mesh);const z=designSize(d);wpr.top=z.top;wpr.rad=z.rad;
   previewWizard();const show=$('wme').checked;wpr.me.visible=show;wpr.me.position.set(-(z.rad+1.2),0,0);wpr.me.rotation.y=.5;
   $('wsize').textContent=`About ${Math.max(.1,Math.round(z.top*10)/10)} m tall and ${Math.round(z.rad*20)/10} m wide. Each grid square is 1 m. Your wizard is about 2.8 m to the tip of the hat.`}
 $('wme').addEventListener('change',rebuildPreview);

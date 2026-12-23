@@ -44,9 +44,11 @@ function renderOnline(){
     party=`<h3>Your party</h3><div class="teams"><div class="tcol" style="border-color:${TEAMS[0].c}"><b style="color:${TEAMS[0].c}">${TEAMS[0].n}</b>${team(0)}</div><div class="tcol" style="border-color:${TEAMS[1].c}"><b style="color:${TEAMS[1].c}">${TEAMS[1].n}</b>${team(1)}</div></div>
      <div class="pset">${lead?`<label>Game<select id="pmode"><option value="arena"${mode==='arena'?' selected':''}>Team battle on an arena</option><option value="custom"${mode==='custom'?' selected':''}>Custom game on your map</option></select></label>
       ${mode==='arena'?`<label>Arena<select id="pmap">${ARENAS().map(m=>`<option${st0.map===m.name?' selected':''}>${esc(m.name)}</option>`).join('')}</select></label>`:`<label>Map<select id="pcustom">${maps||'<option value="">Make a map in the map maker first</option>'}</select></label>`}
+      <label>Game mode<select id="pgm">${Object.entries(MODES).map(([k,m])=>`<option value="${k}"${(st0.gm||'elim')===k?' selected':''}>${esc(m.n)}</option>`).join('')}</select></label>
+      <p class="help">${esc((MODES[st0.gm]||MODES.elim).d)}</p>
       <label>Wizards per team<select id="psize">${[1,2,3,4].map(n=>`<option${(st0.size||3)==n?' selected':''}>${n}</option>`).join('')}</select></label>
       <label class="chk"><input type="checkbox" id="pbots"${st0.bots!==false?' checked':''}> Fill empty places with rival wizards</label>`
-      :`<p class="help">${esc(P.members.find(m=>m.id===P.leader)?.name||'The leader')} picks the game: ${mode==='custom'?'a custom map'+(st0.custom?` (${esc(st0.custom)})`:''):esc(st0.map||'Mirror Isle')}, ${st0.size||3} per team${st0.bots!==false?', rivals fill empty places':''}.</p>`}</div>
+      :`<p class="help">${esc(P.members.find(m=>m.id===P.leader)?.name||'The leader')} picks the game: ${esc((MODES[st0.gm]||MODES.elim).n)} on ${mode==='custom'?'a custom map'+(st0.custom?` (${esc(st0.custom)})`:''):esc(st0.map||'Mirror Isle')}, ${st0.size||3} per team${st0.bots!==false?', rivals fill empty places':''}.</p>`}</div>
      <div class="acts2">${lead?'<button class="sb p" id="pstart">Start the battle</button>':'<span class="help">Waiting for the leader to start.</span>'}<button class="sb" id="pleave">Leave party</button></div>`}
   else party=`<h3>Party</h3><p class="help">Invite an online friend to make a party, or start one and invite them after.</p><div class="acts2"><button class="sb p" id="pnew">Start a party</button></div>`;
   const keep=$('fadd')?$('fadd').value:'';
@@ -72,7 +74,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('#onlinebox butto
 document.addEventListener('change',e=>{if(!e.target.closest('#onlinebox'))return;const P=NET.state&&NET.state.party;if(!P||P.leader!==NET.me.id)return;
   const s=Object.assign({},P.settings);const id=e.target.id;
   act$(async()=>{let map=null,setMap=false;
-    if(id==='pmode')s.mode=e.target.value;if(id==='pmap')s.map=e.target.value;if(id==='psize')s.size=+e.target.value;if(id==='pbots')s.bots=e.target.checked;
+    if(id==='pmode')s.mode=e.target.value;if(id==='pmap')s.map=e.target.value;if(id==='psize')s.size=+e.target.value;if(id==='pgm')s.gm=MODES[e.target.value]?e.target.value:'elim';if(id==='pbots')s.bots=e.target.checked;
     if(id==='pcustom'||(id==='pmode'&&s.mode==='custom')){const i=id==='pcustom'?+e.target.value:0;const m=myMaps[i];if(m){s.custom=m.name;map=m;setMap=true}}
     await rpc('sw_party_settings',{p_token:NET.token,p_settings:s,p_map:map,p_set_map:setMap});await poll();partyPing()})});
 // ---------- keeping the menu fresh ----------
@@ -103,7 +105,7 @@ function buildRoster(P){
   if(s.bots!==false){let b=0;for(const t of[0,1]){let have=R.filter(r=>r.team===t).length;while(have<size){R.push({id:'b'+b,name:BOT_NAMES[b%BOT_NAMES.length],team:t,bot:true,remote:!hostIsMe,look:randomLook(b+3)});have++;b++}}}
   return R;
 }
-async function joinMatch(P){
+async function joinMatch(P){NET.dz={};NET.dzSent={};
   NET.matchId=P.match_id;NET.lastMatch=P.match_id;const s=P.settings||{};let map;
   try{if(s.mode==='custom'){const m=await rpc('sw_party_map',{p_token:NET.token});map=sanitizeMap(m)||arenaByName('Mirror Isle')}else map=arenaByName(s.map)}catch(e){map=arenaByName(s.map)}
   const roster=buildRoster(P);NET.host=P.leader===NET.me.id;NET.leader=P.leader;NET.roster=roster;NET.ghosts={};NET.present=new Set();
@@ -114,7 +116,7 @@ async function joinMatch(P){
     .on('presence',{event:'leave'},({key})=>onLeave(key))
     .subscribe(async status=>{if(status==='SUBSCRIBED'){try{await ch.track({id:NET.me.id,name:NET.me.name})}catch(e){}}});
   if(bookOpen)closeBook();
-  playLevel({kind:'arena',name:map.name,map,roster,online:true,host:NET.host,size:s.size||3,matchId:P.match_id});
+  playLevel({kind:'arena',name:map.name,map,roster,online:true,host:NET.host,size:s.size||3,matchId:P.match_id,mode:MODES[s.gm]?s.gm:'elim'});
   NET.live=true;NET.waitT=0;if(A&&NET.host){A.phase='wait';A.t=12}
   clearInterval(NET.sendT);NET.sendT=setInterval(sendTick,1000/sendRate());
   poll();
@@ -134,19 +136,20 @@ function sendTick(){if(!NET.live||!NET.matchCh||!st)return;const p=st.p,pk={t:'s
   pk.x=R2(p.x);pk.z=R2(p.z);pk.y=R2(p.y);pk.yw=R2(yaw);pk.hp=Math.round(Math.max(0,p.hp));pk.mx=p.max;pk.sh=Math.round(p.shield);pk.dd=p.dead?1:0;
   if(p.invisT>0)pk.inv=1;if(Math.abs(p.size-1)>.05)pk.sz=R2(p.size);if(p.morphT>0)pk.mo=p.morph;if(p.bubbleT>0)pk.bu=1;if(p.sayT>0)pk.say=p.say;if(p.glowT>0)pk.gl=p.glow;
   NET.lookT-=1;if(NET.lookT<=0){NET.lookT=10;pk.lk=myLook()}
-  const E=[];for(const s of st.shots)E.push(ent(s,'s',s.col));for(const r of st.rains)E.push(ent({nid:r.nid||(r.nid=netId()),x:r.x,y:r.y,z:r.z},'r',r.col));
-  for(const o of st.orbs)if(o.team===p.team||NET.host)E.push(ent({nid:o.nid||(o.nid=netId()),x:o.x,y:1.4,z:o.z},'o',o.col||0xb48cff,o.team));
+  if(!NET.dzT||Date.now()-NET.dzT>15000){NET.dzSent={};NET.dzT=Date.now()}
+  const E=[];for(const s of st.shots){E.push(s.design?ent(s,'s',s.col,s.design.name):ent(s,'s',s.col));if(s.design){NET.dzSent=NET.dzSent||{};if(!NET.dzSent[s.design.name]){NET.dzSent[s.design.name]=1;(pk.dz=pk.dz||[]).push([s.design.name,s.design.parts])}}}for(const r of st.rains)E.push(ent({nid:r.nid||(r.nid=netId()),x:r.x,y:r.y,z:r.z},'r',r.col));
+  for(const o of st.orbs)if(o.team===p.team||NET.host)E.push(ent({nid:o.nid||(o.nid=netId()),x:o.x,y:o.y??groundY(o.x,o.z)+1.4,z:o.z},'o',o.col||0xb48cff,o.team));
   for(const o of st.objs)if(!o.gone)E.push(ent(o,'b',o.kind==='shard'?(o.mat==='spike'?'ice':'shard'):o.kind,R2(o.rot||0),o.state==='frozen'?1:o.state==='fly'||o.state==='seek'||o.state==='shard'||o.state==='fall'?2:0,R2(o.rise??1)));
   for(const q of st.pets){if(!q.nid)q.nid=netId();E.push(['p',q.nid,R2(q.x),0,R2(q.z),q.k==='custom'?'golem':q.k,R2(q.face||0)])}
   for(const b of st.builds){if(!b.nid)b.nid=netId();E.push(['u',b.nid,R2(b.x),0,R2(b.z),b.k==='custom'?'tower':b.k,R2(b.t),R2(b.rot||0)])}
   for(const pr of st.portals)E.push(['g',pr.nid,R2(pr.ax),R2(pr.az),R2(pr.bx),R2(pr.bz),R2(pr.t)]);
   for(const r of st.runes){if(!r.nid)r.nid=netId();E.push(['n',r.nid,R2(r.x),0,R2(r.z),r.col])}
   if(E.length)pk.e=E.slice(0,120);
-  if(NET.out.fx.length)pk.fx=NET.out.fx;if(NET.out.h.length)pk.h=NET.out.h;if(NET.out.k.length)pk.k=NET.out.k;NET.out={fx:[],h:[],k:[],kf:NET.out.kf};
-  if(NET.host&&A){pk.b=[...st.mons,...st.allies].filter(a=>a.bot).map(a=>[a.id,R2(a.x),R2(a.z),R2(a.face||0),Math.round(Math.max(0,a.hp)),Math.round(a.shield||0),a.dead||a.hp<=0?1:0,a.invisT>0?1:0,a.morphT>0?a.morph:'',a.bubbleT>0?1:0,a.slowT>0?1:0,a.stunT>0?1:0]);
-    pk.r={round:A.round,phase:A.phase,score:A.score,win:A.lastWin??-1,t:R2(Math.max(0,A.t))};
+  if(NET.out.fx.length)pk.fx=NET.out.fx;if(NET.out.h.length)pk.h=NET.out.h;if(NET.out.k.length)pk.k=NET.out.k;NET.out={fx:[],h:[],k:[],kf:NET.out.kf,wb:NET.out.wb};
+  if(NET.host&&A){pk.b=[...st.mons,...st.allies].filter(a=>a.bot).map(a=>[a.id,R2(a.x),R2(a.z),R2(a.face||0),Math.round(Math.max(0,a.hp)),Math.round(a.shield||0),a.dead||a.hp<=0?1:0,a.invisT>0?1:0,a.morphT>0?a.morph:'',a.bubbleT>0?1:0,a.slowT>0?1:0,a.stunT>0?1:0,R2(a.y||0)]);
+    pk.r={round:A.round,phase:A.phase,score:A.score,win:A.lastWin??-1,t:R2(Math.max(0,A.t)),co:A.cOwner,tl:Math.round(A.tLeft),rel:A.relics.map(r=>[R2(r.x),R2(r.z),r.home?1:0,r.carrier?(r.carrier==='me'?NET.me.id:r.carrier):0])};
     if(A.phase==='wait'){const humans=NET.roster.filter(r=>!r.bot&&!r.me).map(r=>r.id);if(humans.every(id=>NET.present.has(id))&&A.t>1.5)A.t=1.5}}
-  if(NET.out.kf&&NET.out.kf.length){pk.kf=NET.out.kf;NET.out.kf=[]}
+  if(NET.out.kf&&NET.out.kf.length){pk.kf=NET.out.kf;NET.out.kf=[]}if(NET.out.wb&&NET.out.wb.length){pk.wb=NET.out.wb;NET.out.wb=[]}
   try{NET.matchCh.send({type:'broadcast',event:'s',payload:pk})}catch(e){}
 }
 function netNow(){sendTick()}
@@ -160,11 +163,13 @@ function onPacket(pk){
       if(pk.lk)a.look=pk.lk;if(pk.say){a.say=pk.say;a.sayT=1}if(pk.gl)FX.light(a.x,groundY(a.x,a.z)+1.4,a.z,parseInt(String(pk.gl).slice(1),16)||0xf2c230,1.5,.2,8);
       if(!was&&a.dead)FX.burst(a.x,groundY(a.x,a.z)+1,a.z,0x8a5cff,24)}}
   if(pk.kf&&A)for(const [b,v] of pk.kf){const L=x=>x===NET.me.id?'me':x;feed(b?L(b):null,L(v),true)}
-  if(pk.b&&from===NET.leader&&!NET.host)for(const b of pk.b){const a=actorById(b[0]);if(!a)continue;const was=a.dead;setActorState(a,b[1],b[2],b[3],b[4],b[5],b[6]);a.invisT=b[7]?1:0;a.morph=b[8]||'';a.morphT=b[8]?1:0;a.bubbleT=b[9]?1:0;a.slowT=b[10]?1:0;a.stunT=b[11]?1:0;if(!was&&a.dead)FX.burst(a.x,groundY(a.x,a.z)+1,a.z,0x8a5cff,24)}
+  if(pk.b&&from===NET.leader&&!NET.host)for(const b of pk.b){const a=actorById(b[0]);if(!a)continue;const was=a.dead;setActorState(a,b[1],b[2],b[3],b[4],b[5],b[6]);a.invisT=b[7]?1:0;a.morph=b[8]||'';a.morphT=b[8]?1:0;a.bubbleT=b[9]?1:0;a.slowT=b[10]?1:0;a.stunT=b[11]?1:0;a.y=b[12]||0;if(!was&&a.dead)FX.burst(a.x,groundY(a.x,a.z)+1,a.z,0x8a5cff,24)}
   if(pk.r&&from===NET.leader&&!NET.host){if(A&&A.round===0&&pk.r.round>=1&&pk.r.phase!=='count'){A.round=pk.r.round;resetMe()}applyRound(pk.r)}
   if(pk.h)for(const h of pk.h){const [to,d,stt,dx,dz,by]=h;const src=actorById(by||from)||actorById(from);
     if(to===NET.me.id)hitMe(d,stt,dx,dz,src);else if(NET.host){const a=actorById(to);if(a&&a.bot)hitBot(a,d,stt,dx,dz,src)}}
   if(pk.k)for(const [owner,nid] of pk.k)if(owner===NET.me.id){for(const L of[st.shots,st.orbs,st.rains])for(const o of L)if(o.nid===nid){o.done=1;o.life=0}for(const o of st.objs)if(o.nid===nid)objGone(o)}
+  if(Array.isArray(pk.dz))for(const [n,parts] of pk.dz.slice(0,4)){const d=sanitizeDesign({name:n,kind:'projectile',parts});if(d)(NET.dz=NET.dz||{})[from+'|'+d.name]=d}
+  if(pk.wb&&st.solids)for(const [id,d] of pk.wb){const so=st.solids[id];if(so&&typeof damageSolid==='function')damageSolid(so,Math.min(200,+d||0),true)}
   if(pk.fx){NET.replaying=true;try{for(const f of pk.fx)replayFx(f)}catch(e){}NET.replaying=false}
   if(pk.e||NET.ghosts[from])syncGhosts(from,pk.e||[]);
 }
@@ -180,7 +185,8 @@ function replayFx(f){const [t,...a]=f;const n=a.map(v=>+v);
 // ---------- other players' spells, drawn here ----------
 function ghostMesh(g){
   const [type]=g.e;
-  if(type==='s'||type==='r'||type==='o')return glowOrb(g.e[5],type==='r'?.5:type==='o'?.25:.3);
+  if(type==='s'&&g.e[6]&&NET.dz&&NET.dz[g.owner+'|'+g.e[6]]){const m=designProjMesh(NET.dz[g.owner+'|'+g.e[6]]);m.userData.des=1;return m}
+  if(type==='s'||type==='r'||type==='o')return type==='r'?projMesh(g.e[5],.5):projMesh(g.e[5],type==='o'?.27:.34);
   if(type==='b'){const fake={kind:g.e[5]==='ice'?'shard':g.e[5],mat:g.e[5]==='ice'?'spike':'',nid:g.nid,r:.5};return objMesh(fake)}
   if(type==='p'){const k=g.e[5];if(k==='decoy'){const own=actorById(g.owner);return makeActorMesh(own&&own.look||{})}const A0=ANIMALS[k]||ANIMALS.golem;const m=tplGroup('pet_'+(ANIMALS[k]?k:'golem'),()=>buildAnimal(ANIMALS[k]?k:'golem',A0));scene.add(m);return m}
   if(type==='u'){const k=BUILDS[g.e[5]]?g.e[5]:'tower';const m=makeBuild({k,x:g.e[2],z:g.e[4],r:k==='hedge'?3:.7});return m}
@@ -202,7 +208,7 @@ function netRender(dt){
     const ty=g.e[0];if(!g.mesh)g.mesh=ghostMesh(g);if(!g.mesh)continue;
     if(ty==='g')continue;
     const lerp=ty==='s'||ty==='o'?Math.min(1,dt*18):k;g.x+=(g.tx-g.x)*lerp;g.y+=(g.ty-g.y)*lerp;g.z+=(g.tz-g.z)*lerp;
-    if(ty==='s'||ty==='o'){g.mesh.position.set(g.x,ty==='o'?groundY(g.x,g.z)+1.4:g.y,g.z);FX.trail(g.x,ty==='o'?groundY(g.x,g.z)+1.4:g.y,g.z,elemOfCol(g.e[5]),.8)}
+    if(ty==='s'||ty==='o'){g.mesh.position.set(g.x,ty==='o'?(g.y>.01?g.y:groundY(g.x,g.z)+1.4):g.y,g.z);{const va=Math.atan2(g.tz-(g.pz??g.z),g.tx-(g.px??g.x));if(isFinite(va)&&(Math.abs(g.tx-(g.px??g.x))+Math.abs(g.tz-(g.pz??g.z)))>.01)g.fa=va;g.px=g.tx;g.pz=g.tz;if(g.mesh.userData.des){g.mesh.rotation.set(0,Math.PI/2-(g.fa||0),0);g.mesh.userData.inner.rotation.z+=dt*6}else animProj(g.mesh,g.fa||0,dt,0)}FX.trail(g.x,ty==='o'?groundY(g.x,g.z)+1.4:g.y,g.z,elemOfCol(g.e[5]),.8)}
     else if(ty==='r'){g.mesh.position.set(g.x,g.y+groundY(g.x,g.z),g.z);FX.trail(g.x,g.y+groundY(g.x,g.z),g.z,elemOfCol(g.e[5]),1.4)}
     else if(ty==='b'){g.mesh.position.set(g.x,g.y,g.z);const kind=g.e[5];if(kind==='wall'){g.mesh.rotation.y=g.e[6];g.mesh.scale.y=Math.max(.02,g.e[8]);}else{g.ry=(g.ry||0)+dt*(g.e[7]===2?8:.4);g.mesh.rotation.set(g.ry*.7,g.ry,0)}}
     else if(ty==='p'){g.mesh.position.set(g.x,groundY(g.x,g.z),g.z);g.mesh.rotation.y=Math.PI/2-g.e[6];if(g.e[5]==='decoy'){const own=actorById(g.owner);g.mesh.visible=!(own&&own.dead)}}

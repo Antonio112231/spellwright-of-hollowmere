@@ -37,6 +37,8 @@ button{cursor:pointer}
 .bar b{position:relative;display:flex;justify-content:space-between;padding:0 16px;font:700 13px/18px Cinzel,serif;letter-spacing:.06em;text-shadow:0 1px 2px #000}
 #lookhint{position:absolute;left:50%;top:62%;transform:translateX(-50%);background:#000c;border-left:3px solid var(--gold);padding:8px 14px;font-weight:700;font-size:15px;pointer-events:none}
 #lookhint[hidden]{display:none}
+body.aimfree #cross{display:none}body.aimfree #cv{cursor:crosshair}
+.radio{display:flex;gap:10px;align-items:flex-start;margin:8px 0;cursor:pointer}.radio input{margin-top:5px}.plate.mark b{color:#fff;font-size:12px}
 .slots{position:absolute;left:14px;right:14px;bottom:70px;display:flex;gap:6px;overflow-x:auto;justify-content:center;pointer-events:auto}
 .slot{flex:none;background:#0a0b10cc;border:1px solid #ffffff22;border-top:2px solid var(--gold);padding:5px 10px;text-align:left;min-width:110px;max-width:180px;color:var(--ink)}
 .slot:hover{background:#1a1810e6}
@@ -161,6 +163,9 @@ body.home .bars,body.home .top,body.home #cross,body.home .slots,body.home .hudr
 .topbar [hidden]{display:none!important}
 .ed[hidden]{display:none}
 .wsh{grid-template-columns:200px minmax(0,1fr) 270px}
+.pathv{grid-template-columns:minmax(0,1fr) 290px}#pmid{display:grid;grid-template-rows:1fr 1fr;gap:6px;padding:6px;background:#0b0e14;min-height:0}#pmid canvas{width:100%;height:100%;min-height:150px;border-radius:6px;touch-action:none;cursor:grab}
+.ppre{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}.chk{display:flex;gap:8px;align-items:center;margin:8px 0}
+@media(max-width:1000px){.pathv{grid-template-columns:minmax(0,1fr)}}
 #sideD{background:#fff;border-right:1px solid #d9dfe6;display:flex;flex-direction:column;min-height:0}
 #sideD .acts{display:flex;gap:4px;padding:8px;border-bottom:1px solid #e3e7ec;flex-wrap:wrap}
 #dlist{overflow:auto;padding:6px;flex:1}
@@ -268,15 +273,18 @@ body.making .stage>*:not(#cv){display:none!important}
       <button class="mi" data-go="maker">Map maker</button>
       <button class="mi" data-go="workshop">Workshop</button>
       <button class="mi" data-go="book">Spellbook</button>
+      <button class="mi" data-go="explore">Explore arenas</button>
+      <button class="mi" data-go="settings">Settings</button>
       <button class="mi" data-go="how">How to play</button>
     </nav>
     <div class="hfoot">Code your spells from blocks. Every spell gets its own glyph.</div>
   </div>
   <section class="hpanel" id="hp_arena" hidden>
-    <h2>Team battle</h2><p>Your team against rival wizards, in rounds. Knock out the whole other team to win a round; first to 3 rounds wins. To battle friends, use Play online.</p>
-    <div class="pset"><label>Arena<select id="aremap"></select></label><label>Wizards per team<select id="aresize"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label></div>
+    <h2>Team battle</h2><p>Your team against rival wizards on a big arena with towers, bridges and walls that break. To battle friends, use Play online.</p>
+    <div class="pset"><label>Arena<select id="aremap"></select></label><label>Game mode<select id="aremode"></select></label><label>Wizards per team<select id="aresize"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label></div>
+    <p class="help" id="aremoded"></p>
     <div id="arenalist"></div>
-    <div class="acts2"><button class="sb p" id="arenago">Start the battle</button></div>
+    <div class="acts2"><button class="sb p" id="arenago">Start the battle</button><button class="sb" id="areexplore">Walk around this arena</button></div>
   </section>
   <section class="hpanel" id="hp_online" hidden>
     <h2>Play online</h2>
@@ -291,6 +299,17 @@ body.making .stage>*:not(#cv){display:none!important}
     <div class="acts2"><button class="sb p" id="newmap">New map</button><button class="sb" id="loadmapbtn">Add a map from code</button></div>
     <div id="loadmapbox" hidden><textarea class="code" id="mapcodein" placeholder="Paste a map code here" aria-label="Map code"></textarea><button class="sb p" id="loadmap">Add map</button> <span id="mapmsg" class="help"></span></div>
     <div id="maplist"></div>
+  </section>
+  <section class="hpanel" id="hp_explore" hidden>
+    <h2>Explore arenas</h2><p>Walk or fly around an arena with nobody else there, to learn its towers, bridges, ramps and hiding places. Press <kbd>G</kbd> to fly, <kbd>Space</kbd> to rise and <kbd>C</kbd> to sink.</p>
+    <div id="explorelist"></div>
+  </section>
+  <section class="hpanel" id="hp_settings" hidden>
+    <h2>Settings</h2>
+    <h3>Aiming</h3>
+    <label class="radio"><input type="radio" name="aimmode" value="lock"> <span><b>Aim where you look.</b> The mouse turns your view all the time and your spells go to the middle of the screen. Press <kbd>Esc</kbd> to free the mouse.</span></label>
+    <label class="radio"><input type="radio" name="aimmode" value="hold"> <span><b>Hold right-click to turn.</b> The pointer stays free, your spells go wherever the pointer is, and you turn your view by holding the right mouse button and dragging.</span></label>
+    <p class="help">Switch between the two at any time, even mid-battle, with <kbd>Left Shift</kbd>.</p>
   </section>
   <section class="hpanel" id="hp_how" hidden>
     <h2>How to play</h2>
@@ -338,7 +357,7 @@ body.making .stage>*:not(#cv){display:none!important}
 <div id="book" hidden role="dialog" aria-label="Spellbook">
   <div class="topbar">
     <h2>Spellbook</h2>
-    <span class="seg"><button class="tb on" id="tabspells">Spells</button><button class="tb" id="tabwork">Workshop</button></span>
+    <span class="seg"><button class="tb on" id="tabspells">Spells</button><button class="tb" id="tabwork">Workshop</button><button class="tb" id="tabpath">Spell path</button></span>
     <input type="text" id="sname" maxlength="24" aria-label="Spell name">
     <button class="tb" id="keybtn">Key: none</button>
     <select id="preset" aria-label="Load a recipe into this spell"></select>
@@ -376,9 +395,26 @@ body.making .stage>*:not(#cv){display:none!important}
       <p class="note">Loops multiply what’s inside them. When a reporter block fills a number slot, the spell is priced at that slot’s usual number, and any extra mana is taken when the block runs.</p>
     </div>
   </div>
+  <div class="ed pathv" id="pathview" hidden>
+    <div id="pmid"><canvas id="ptop" aria-label="The spell's path seen from above. Drag the handles to bend it."></canvas><canvas id="pside" aria-label="The spell's path seen from the side. Drag the handles to raise or lower it."></canvas></div>
+    <div class="costp">
+      <label class="note">Spell<select id="pspell" class="din"></select></label>
+      <label class="chk"><input type="checkbox" id="pon"> <b>Use a custom path</b></label>
+      <p class="note" id="puses"></p>
+      <p class="note">Drag the blue handles 1 and 2 to bend the path. Drag the diamond to end it beside the target on purpose, a little or a lot. Work in both views: from above for left and right, from the side for up and down.</p>
+      <label class="chk"><input type="checkbox" id="psnap"> Snap the end onto the target when it gets close</label>
+      <label class="note">How you throw it<select id="pthr" class="din"></select></label>
+      <label class="stat"><span>Time to reach the target <b id="ptimev"></b></span><input type="range" id="ptime" min="0.25" max="3" step="0.05"></label>
+      <label class="stat"><span>Spiral <b id="pwobv"></b></span><input type="range" id="pwob" min="0" max="0.2" step="0.005"></label>
+      <label class="stat"><span>Spiral turns <b id="pturnsv"></b></span><input type="range" id="pturns" min="1" max="8" step="1"></label>
+      <label class="note">At the end of the path<select id="pafter" class="din"></select></label>
+      <div class="note" style="margin-top:8px">Ready-made paths</div><div id="ppresets" class="ppre"></div>
+      <p class="note" id="pcost"></p>
+    </div>
+  </div>
   <div class="ed wsh" id="wshop" hidden>
     <div id="sideD">
-      <div class="acts"><button class="mini blue" id="newcreature">New creature</button><button class="mini blue" id="newbuilding">New building</button><button class="mini" id="dupdesign">Duplicate</button><button class="mini" id="deldesign">Delete</button></div>
+      <div class="acts"><button class="mini blue" id="newcreature">New creature</button><button class="mini blue" id="newbuilding">New building</button><button class="mini blue" id="newproj">New projectile</button><button class="mini" id="dupdesign">Duplicate</button><button class="mini" id="deldesign">Delete</button></div>
       <div id="dlist"></div>
     </div>
     <div id="wmid">
@@ -392,9 +428,9 @@ body.making .stage>*:not(#cv){display:none!important}
     <div class="costp">
       <label class="note">Name<input type="text" id="dname" maxlength="24" class="din"></label>
       <p class="note" id="dkind"></p>
-      <label class="note">What it does<select id="dspecial" class="din"></select></label>
+      <label class="note"><span id="dspeclab">What it does</span><select id="dspecial" class="din"></select></label>
       <div id="dstats"></div>
-      <div class="note" style="margin-top:10px">Mana cost to summon or build one</div>
+      <div class="note" style="margin-top:10px" id="dcostlab">Mana cost to summon or build one</div>
       <div class="big" id="dtotal">0</div>
       <ul id="dlines"></ul>
       <p class="note">Stronger, longer-lasting and bigger designs cost more. Summoning several in one block costs a little more for each extra one.</p>
@@ -411,6 +447,7 @@ body.making .stage>*:not(#cv){display:none!important}
 <script src="designs.js"></script>
 <script src="terrain.js"></script>
 <script src="maps.js"></script>
+<script src="world.js"></script>
 <script src="blocks.js"></script>
 <script src="game.js"></script>
 <script src="fx.js"></script>
@@ -419,6 +456,7 @@ body.making .stage>*:not(#cv){display:none!important}
 <script src="glyph.js"></script>
 <script src="editor.js"></script>
 <script src="workshop.js"></script>
+<script src="path.js"></script>
 <script src="net.js"></script>
 <script src="home.js"></script>
 <script src="maker3d.js"></script>
