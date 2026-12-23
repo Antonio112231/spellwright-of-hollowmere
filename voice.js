@@ -49,21 +49,23 @@ async function vcOn(m){
     if(!d.on){vcDrop(id);return}
     if(VC.on&&!VC.peers[id]&&NET.me.id<id)await vcCall(id);vcRoute();voiceHud();return}
   if(!VC.on)return;
-  if(m.kind==='offer'){const P=vcPeer(id);await P.pc.setRemoteDescription(m.data);vcAttach(P);const a=await P.pc.createAnswer();await P.pc.setLocalDescription(a);vcSend('answer',id,P.pc.localDescription.toJSON());vcFlushIce(P);return}
+  if(m.kind==='offer'){const P=vcPeer(id);await P.pc.setRemoteDescription(m.data);vcAttach(P);const a=await P.pc.createAnswer();await P.pc.setLocalDescription(a);await vcGathered(P.pc);vcSend('answer',id,P.pc.localDescription.toJSON());vcFlushIce(P);return}
   if(m.kind==='answer'){const P=VC.peers[id];if(P&&P.pc.signalingState==='have-local-offer'){await P.pc.setRemoteDescription(m.data);vcFlushIce(P)}return}
   if(m.kind==='ice'){const P=VC.peers[id]||vcPeer(id);if(P.pc.remoteDescription)try{await P.pc.addIceCandidate(m.data)}catch(e){}else P.ice.push(m.data)}
 }
 async function vcFlushIce(P){for(const c of P.ice.splice(0))try{await P.pc.addIceCandidate(c)}catch(e){}}
 function vcPeer(id){if(VC.peers[id])return VC.peers[id];
-  const pc=new RTCPeerConnection(ICE),P={id,pc,ice:[],audio:null,tx:null,sending:false};VC.peers[id]=P;
-  pc.onicecandidate=e=>{if(e.candidate)vcSend('ice',id,e.candidate.toJSON())};
+  const pc=new RTCPeerConnection(ICE),P={id,pc,ice:[],audio:null,tx:null,sending:false,t0:Date.now()};VC.peers[id]=P;
   pc.ontrack=e=>{const s=e.streams[0]||new MediaStream([e.track]);if(!P.audio){P.audio=new Audio();P.audio.autoplay=true}P.audio.srcObject=s;P.audio.volume=0;P.audio.play().catch(()=>{})};
   pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'){vcDrop(id);if(VC.state[id]&&VC.state[id].on&&NET.me.id<id)setTimeout(()=>{if(VC.on&&!VC.peers[id])vcCall(id)},3000)}voiceHud()};
   return P}
 // one two-way audio line per player; what we send on it is switched on and off by vcRoute
 function vcAttach(P){if(P.tx)return;const t=P.pc.getTransceivers().find(x=>x.receiver.track&&x.receiver.track.kind==='audio');
   P.tx=t||P.pc.addTransceiver('audio',{direction:'sendrecv'});try{P.tx.direction='sendrecv'}catch(e){}vcRoute()}
-async function vcCall(id){const P=vcPeer(id);vcAttach(P);const o=await P.pc.createOffer();await P.pc.setLocalDescription(o);vcSend('offer',id,P.pc.localDescription.toJSON())}
+// the network routes are gathered first and sent inside the offer or answer, so each link needs only two messages
+function vcGathered(pc){return new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();const t=setTimeout(ok,3000);
+  pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);ok()}})})}
+async function vcCall(id){const P=vcPeer(id);vcAttach(P);const o=await P.pc.createOffer();await P.pc.setLocalDescription(o);await vcGathered(P.pc);vcSend('offer',id,P.pc.localDescription.toJSON())}
 function vcDrop(id){const P=VC.peers[id];if(!P)return;try{P.pc.close()}catch(e){}if(P.audio){P.audio.srcObject=null}delete VC.peers[id]}
 // who may hear me: everyone when I talk nearby; on a team channel, only teammates on the same channel
 function vcAllowed(id){if(!VC.track||VC.muted)return false;if(VC.ch==='near')return true;const s=VC.state[id];return teamOf(id)===myTeam()&&!!s&&s.ch===VC.ch}
@@ -74,6 +76,8 @@ function voiceTick(dt){
   if(!VC.on){voiceHud();return}if(!vcLive()){voiceStop();return}
   VC.stateT-=dt;if(VC.stateT<=0){VC.stateT=5;vcSend('state',null,vcMyState())}
   const me=st.p;
+  // a link that has not come up after 20 seconds is started again (by the player with the smaller id)
+  for(const id in VC.peers){const P=VC.peers[id];if(P.pc.connectionState!=='connected'&&Date.now()-P.t0>20000&&NET.me.id<id&&VC.state[id]&&VC.state[id].on){vcDrop(id);vcCall(id).catch(()=>{})}}
   for(const id in VC.peers){const P=VC.peers[id];if(!P.audio)continue;const s=VC.state[id]||{ch:'near'};let v=0;
     if(s.ch==='near'){const w=vcWhere(id);if(w){const d=Math.hypot(w.x-me.x,w.z-me.z);v=Math.pow(Math.max(0,1-d/VC_RANGE),1.6)}}
     else if(teamOf(id)===myTeam()&&s.ch===VC.ch)v=1;
