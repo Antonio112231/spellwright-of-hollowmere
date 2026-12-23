@@ -87,7 +87,7 @@ async function poll(){
   if(homeOn&&!$('hp_online').hidden&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#onlinebox')&&/^(INPUT|SELECT)$/.test(document.activeElement.tagName)))renderOnline();
 }
 function schedulePoll(){clearTimeout(NET.pollT);const fast=homeOn&&!$('hp_online').hidden;NET.pollT=setTimeout(async()=>{if(!NET.live||Math.random()<.2)await poll();schedulePoll()},fast?2500:NET.live?15000:8000)}
-schedulePoll();setTimeout(poll,800);
+setTimeout(()=>{schedulePoll();poll()},800);
 function joinPartyChannel(id){leavePartyChannel();if(!NET.sb)return;NET.partyId=id;const ch=NET.sb.channel('swp-'+id,{config:{broadcast:{self:false}}});
   ch.on('broadcast',{event:'ping'},()=>poll()).on('broadcast',{event:'start'},()=>poll()).subscribe();NET.partyCh=ch}
 function leavePartyChannel(){if(NET.partyCh){try{NET.sb.removeChannel(NET.partyCh)}catch(e){}}NET.partyCh=null;NET.partyId=null}
