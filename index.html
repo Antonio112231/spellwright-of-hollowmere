@@ -163,7 +163,9 @@ body.home .bars,body.home .top,body.home #cross,body.home .slots,body.home .hudr
 .topbar [hidden]{display:none!important}
 .ed[hidden]{display:none}
 .wsh{grid-template-columns:200px minmax(0,1fr) 270px}
-.pathv{grid-template-columns:minmax(0,1fr) 290px}#pmid{display:grid;grid-template-rows:1fr 1fr;gap:6px;padding:6px;background:#0b0e14;min-height:0}#pmid canvas{width:100%;height:100%;min-height:150px;border-radius:6px;touch-action:none;cursor:grab}
+.pathv{grid-template-columns:minmax(0,1fr) 290px}#pmid{position:relative;display:grid;grid-template-rows:1fr auto;gap:6px;padding:6px;background:#0b0e14;min-height:0}#pmid canvas{width:100%;height:100%;min-height:300px;border-radius:6px;touch-action:none;cursor:move}
+.p3bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;color:#c9d3dc;font-size:12px}#pviews{display:flex;gap:4px;flex-wrap:wrap}.p3hint{opacity:.85}#pends{color:#ffd23f}
+.p3lab{position:absolute;transform:translate(-50%,-100%);pointer-events:none;font:bold 12px sans-serif;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap}
 .ppre{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}.chk{display:flex;gap:8px;align-items:center;margin:8px 0}
 @media(max-width:1000px){.pathv{grid-template-columns:minmax(0,1fr)}}
 #sideD{background:#fff;border-right:1px solid #d9dfe6;display:flex;flex-direction:column;min-height:0}
@@ -408,12 +410,14 @@ body.making .stage>*:not(#cv){display:none!important}
     </div>
   </div>
   <div class="ed pathv" id="pathview" hidden>
-    <div id="pmid"><canvas id="ptop" aria-label="The spell's path seen from above. Drag the handles to bend it."></canvas><canvas id="pside" aria-label="The spell's path seen from the side. Drag the handles to raise or lower it."></canvas></div>
+    <div id="pmid"><canvas id="p3d" aria-label="The spell's path in 3D, from you to the target. Drag the handles to bend it, and drag empty space to turn the view."></canvas>
+      <div class="p3bar"><div id="pviews"><button class="mini" data-pv="behind">Behind you</button><button class="mini" data-pv="above">From above</button><button class="mini" data-pv="side">From the side</button><button class="mini" data-pv="angle">At an angle</button></div>
+      <span class="p3hint">Drag a handle to move it. Hold <kbd>Shift</kbd> to move it only up or down. Drag empty space to turn the view, right-drag to slide it, scroll to zoom.</span><span class="p3hint" id="pends"></span></div></div>
     <div class="costp">
       <label class="note">Spell<select id="pspell" class="din"></select></label>
       <label class="chk"><input type="checkbox" id="pon"> <b>Use a custom path</b></label>
       <p class="note" id="puses"></p>
-      <p class="note">Drag the blue handles 1 and 2 to bend the path. Drag the diamond to end it beside the target on purpose, a little or a lot. Work in both views: from above for left and right, from the side for up and down.</p>
+      <p class="note">Drag the blue balls 1 and 2 to bend the path. Drag the diamond to end it beside the target on purpose, a little or a lot. The spell flies along the gold line from your hand to the target.</p>
       <label class="chk"><input type="checkbox" id="psnap"> Snap the end onto the target when it gets close</label>
       <label class="note">How you throw it<select id="pthr" class="din"></select></label>
       <label class="stat"><span>Time to reach the target <b id="ptimev"></b></span><input type="range" id="ptime" min="0.25" max="3" step="0.05"></label>
