@@ -14,17 +14,25 @@ function teamOf(id){const r=NET.roster&&NET.roster.find(x=>x.id===id);return r?r
 function myTeam(){return teamOf(NET.me.id)}
 // ---------- turning voice on and off ----------
 async function voiceStart(){
-  if(VC.on||!vcLive())return;VC.on=true;VC.noMic=false;
-  try{VC.mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});VC.track=VC.mic.getAudioTracks()[0];
-    try{VC.ctx=VC.ctx||new (window.AudioContext||window.webkitAudioContext)();const src=VC.ctx.createMediaStreamSource(VC.mic);VC.an=VC.ctx.createAnalyser();VC.an.fftSize=512;src.connect(VC.an)}catch(e){}
+  if(VC.on||!vcLive())return;VC.on=true;VC.noMic=false;VC.asking=true;
+  // start listening at once; the microphone joins in when the browser allows it
+  vcSend('state',null,vcMyState());vcSend('hello');vcRoute();voiceHud();
+  let mic=null;
+  try{const ask=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    mic=await Promise.race([ask,new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),20000))]);
+    if(!VC.on){for(const t of mic.getTracks())t.stop();return}}
+  catch(e){}
+  VC.asking=false;if(!VC.on)return;
+  if(mic){VC.mic=mic;VC.track=mic.getAudioTracks()[0];
+    try{VC.ctx=VC.ctx||new (window.AudioContext||window.webkitAudioContext)();const src=VC.ctx.createMediaStreamSource(mic);VC.an=VC.ctx.createAnalyser();VC.an.fftSize=512;src.connect(VC.an)}catch(e){}
     banner(`Voice on: ${VC_CHANNELS[VC.ch]}. M mutes, N changes channel`)}
-  catch(e){VC.mic=null;VC.track=null;VC.noMic=true;banner('No microphone, so you can listen but not talk')}
-  VC.track&&(VC.track.enabled=!VC.muted);vcSend('state',null,vcMyState());vcSend('hello');vcRoute();voiceHud()}
+  else{VC.noMic=true;banner('No microphone, so you can listen but not talk')}
+  VC.track&&(VC.track.enabled=!VC.muted);vcSend('state',null,vcMyState());vcRoute();voiceHud()}
 function voiceStop(){
   for(const id in VC.peers)vcDrop(id);VC.peers={};VC.state={};
   if(VC.mic){for(const t of VC.mic.getTracks())t.stop()}VC.mic=null;VC.track=null;VC.an=null;
-  if(VC.on&&vcLive())vcSend('state',null,{on:false});VC.on=false;voiceHud()}
-function voiceMute(){if(!VC.on){voiceStart();return}if(!VC.track){banner('No microphone, so you can listen but not talk');return}
+  if(VC.on&&vcLive())vcSend('state',null,{on:false});VC.on=false;VC.asking=false;voiceHud()}
+function voiceMute(){if(!VC.on){voiceStart();return}if(VC.asking)return;if(!VC.track){banner('No microphone, so you can listen but not talk');return}
   VC.muted=!VC.muted;VC.track.enabled=!VC.muted;banner(VC.muted?'Microphone muted':'Microphone on');vcSend('state',null,vcMyState());vcRoute();voiceHud()}
 function voiceChannel(c){VC.ch=VC_CHANNELS[c]?c:'near';banner(VC.ch==='near'?'Nearby: everyone close to you hears you':`${VC_CHANNELS[VC.ch]}: only teammates on this channel hear you`);
   vcSend('state',null,vcMyState());vcRoute();voiceHud()}
@@ -82,9 +90,14 @@ function voiceHud(){const el=$('voicebar');if(!el)return;if(!vcLive()){el.hidden
   const talk=VC.track&&!VC.muted&&VC.level>.06;
   const ppl=others.map(([id,s])=>{const r=NET.roster.find(x=>x.id===id),P=VC.peers[id],mate=teamOf(id)===myTeam(),hear=P&&P.vol>.02,c=P?P.pc.connectionState:'new';
     return`<li class="${hear?'hear':''}">${esc(r?r.name:'Player')} <i>${s.ch==='near'?'nearby':mate?esc(VC_CHANNELS[s.ch].replace('Team channel','team ch.')):'team talk'}${s.muted?', muted':''}${c==='failed'?', can’t connect':c!=='connected'?', connecting':''}</i></li>`}).join('');
-  vcSet(el,`<div class="vrow"><span class="vdot${talk?' talk':''}"></span><b>${VC.noMic?'Listening':VC.muted?'Muted':'Talking'}</b>
+  vcSet(el,`<div class="vrow"><span class="vdot${talk?' talk':''}"></span><b>${VC.asking?'Allow the microphone…':VC.noMic?'Listening':VC.muted?'Muted':'Talking'}</b>
     <select class="vsel" aria-label="Voice channel">${Object.entries(VC_CHANNELS).map(([k,n])=>`<option value="${k}"${k===VC.ch?' selected':''}>${n}</option>`).join('')}</select>
     <button class="vbtn" data-v="mute">${VC.muted?'Unmute':'Mute'}</button><button class="vbtn" data-v="off">Leave voice</button></div>
     <div class="vhelp"><kbd>M</kbd> mute · <kbd>N</kbd> next channel</div>${ppl?`<ul>${ppl}</ul>`:'<div class="vhelp">Nobody else has joined voice yet.</div>'}`)}
-document.addEventListener('click',e=>{const b=e.target.closest('#voicebar [data-v]');if(!b)return;e.preventDefault();e.stopPropagation();const v=b.dataset.v;if(v==='on')voiceStart();else if(v==='mute')voiceMute();else if(v==='off')voiceStop();b.blur()},true);
+// act on the press itself (not the click), so the bar redrawing between press and release can't swallow it
+let vcPressT=0;
+function vcPress(e){const b=e.target.closest&&e.target.closest('#voicebar [data-v]');if(!b)return;e.preventDefault();e.stopPropagation();
+  if(e.type==='click'&&performance.now()-vcPressT<600)return;if(e.type==='pointerdown')vcPressT=performance.now();
+  const v=b.dataset.v;if(v==='on')voiceStart();else if(v==='mute')voiceMute();else if(v==='off')voiceStop();b.blur()}
+document.addEventListener('pointerdown',vcPress,true);document.addEventListener('click',vcPress,true);
 document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('#voicebar .vsel')){voiceChannel(e.target.value);e.target.blur()}});
