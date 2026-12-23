@@ -10,7 +10,9 @@ function goHome(){
   const lv=STAND();ensureWorld(lv.map);newGame(lv);demo=true;st.state='play';paused=false;camMode='first';
   homeOn=true;document.body.classList.add('home');$('home').hidden=false;showPanel(null);renderSlots();
 }
+let lastPlayed='';
 function playLevel(lv){
+  lastPlayed=[lv.kind,lv.name,lv.mode||'',lv.online?'online':''].filter(Boolean).join(' · ');
   homeOn=false;makerOn=false;demo=false;document.body.classList.remove('home');$('home').hidden=true;$('maker').hidden=true;
   ensureWorld(lv.map);newGame(lv);yaw=-Math.PI/2;pitch=-.12;
   if(lv.kind==='arena'){const mine=lv.roster.find(r=>r.me),n=lv.size||Math.max(...[0,1].map(t=>lv.roster.filter(r=>r.team===t).length));
@@ -24,7 +26,7 @@ function playLevel(lv){
 function campNext(){if(!level||level.kind!=='campaign')return null;const i=CAMPAIGN.findIndex(c=>c.id===level.id);return i>=0&&i<CAMPAIGN.length-1?CAMPAIGN[i+1]:null}
 function campLevel(c){return{kind:'campaign',id:c.id,name:c.name,intro:c.intro,map:c.map()}}
 // ---------- menu ----------
-function showPanel(id){for(const p of['arena','online','campaign','maps','explore','settings','how'])$('hp_'+p).hidden=p!==id;document.querySelectorAll('.mi').forEach(b=>b.classList.toggle('on',b.dataset.go===id));
+function showPanel(id){for(const p of['arena','online','campaign','maps','explore','settings','how','feedback'])$('hp_'+p).hidden=p!==id;document.querySelectorAll('.mi').forEach(b=>b.classList.toggle('on',b.dataset.go===id));
   if(id==='campaign')renderCamp();if(id==='maps')renderMaps();if(id==='arena')renderArenas();if(id==='explore')renderExplore();if(id==='settings')renderSettings();if(id==='online'){renderOnline();poll();schedulePoll()}}
 function renderArenas(){const sel=$('aremap');if(!sel.options.length)sel.innerHTML=ARENAS().map(m=>`<option>${esc(m.name)}</option>`).join('');
   const ms=$('aremode');if(!ms.options.length)ms.innerHTML=Object.entries(MODES).map(([k,m])=>`<option value="${k}">${esc(m.n)}</option>`).join('');$('aremoded').textContent=MODES[ms.value].d}
@@ -34,6 +36,15 @@ function renderExplore(){$('explorelist').innerHTML=ARENAS().map((m,i)=>`<div cl
 $('explorelist').addEventListener('click',e=>{const b=e.target.closest('[data-ex]');if(b)playLevel(exploreLevel(ARENAS()[+b.dataset.ex]))});
 function renderSettings(){for(const r of document.querySelectorAll('input[name=aimmode]'))r.checked=r.value===aimMode}
 document.addEventListener('change',e=>{if(e.target.name==='aimmode')setAimMode(e.target.value)});
+// bug reports and ideas go to the game's database, where the makers read them
+$('fbtext').addEventListener('input',()=>{$('fbcount').textContent=`${$('fbtext').value.length} / 1500`});
+$('fbsend').onclick=async()=>{const t=$('fbtext').value.trim(),kind=(document.querySelector('input[name=fbkind]:checked')||{}).value||'bug';
+  if(t.length<3){$('fbmsg').textContent='Write a little more first.';return}
+  $('fbsend').disabled=true;$('fbmsg').textContent='Sending…';
+  try{await rpc('sw_feedback',{p_kind:kind,p_message:t,p_context:(lastPlayed||'menu')+` · ${innerWidth}x${innerHeight} · aim ${typeof aimMode!=='undefined'?aimMode:''}`,p_token:(typeof NET!=='undefined'&&NET.token)||null});
+    $('fbtext').value='';$('fbcount').textContent='0 / 1500';$('fbmsg').textContent=kind==='bug'?'Thanks, your bug report was sent.':'Thanks, your idea was sent.'}
+  catch(e){$('fbmsg').textContent='It didn’t send: '+(e&&e.message||'something went wrong').replace(/\.$/,'')+'. Your words are still in the box, so you can try again.'}
+  $('fbsend').disabled=false};
 $('arenago').onclick=()=>playLevel(offlineArena(arenaByName($('aremap').value),+$('aresize').value,0,$('aremode').value));
 document.querySelector('.menu').addEventListener('click',e=>{const b=e.target.closest('.mi');if(!b)return;const g=b.dataset.go;
   if(g==='play')playLevel(STAND());

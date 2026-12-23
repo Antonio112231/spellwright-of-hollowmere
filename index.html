@@ -211,6 +211,7 @@ body.home .bars,body.home .top,body.home #cross,body.home .slots,body.home .hudr
 #onlinebox{display:grid;gap:10px}#onlinebox h3{font:700 15px Cinzel,serif;color:var(--gold2);margin:8px 0 6px;letter-spacing:.06em;text-transform:uppercase}
 .oform{display:grid;gap:8px;max-width:360px}.oform label,.pset label{display:grid;gap:3px;font-size:14px;color:var(--mute)}
 .oform input,.oadd input,.pset select{background:#0008;border:1px solid var(--line);padding:8px 10px;color:var(--ink)}
+.fbtext{width:100%;min-height:130px;background:#0008;border:1px solid var(--line);padding:10px;color:var(--ink);margin:8px 0;resize:vertical}.fbkind{display:grid;gap:4px}
 .pset{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0}.pset .chk{display:flex;gap:6px;align-items:center}
 .ocols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
 .oadd{display:flex;gap:6px;margin-bottom:8px}.oadd input{flex:1}
@@ -276,6 +277,7 @@ body.making .stage>*:not(#cv){display:none!important}
       <button class="mi" data-go="explore">Explore arenas</button>
       <button class="mi" data-go="settings">Settings</button>
       <button class="mi" data-go="how">How to play</button>
+      <button class="mi" data-go="feedback">Report a bug or idea</button>
     </nav>
     <div class="hfoot">Code your spells from blocks. Every spell gets its own glyph.</div>
   </div>
@@ -310,6 +312,16 @@ body.making .stage>*:not(#cv){display:none!important}
     <label class="radio"><input type="radio" name="aimmode" value="lock"> <span><b>Aim where you look.</b> The mouse turns your view all the time and your spells go to the middle of the screen. Press <kbd>Esc</kbd> to free the mouse.</span></label>
     <label class="radio"><input type="radio" name="aimmode" value="hold"> <span><b>Hold right-click to turn.</b> The pointer stays free, your spells go wherever the pointer is, and you turn your view by holding the right mouse button and dragging.</span></label>
     <p class="help">Switch between the two at any time, even mid-battle, with <kbd>Left Shift</kbd>.</p>
+  </section>
+  <section class="hpanel" id="hp_feedback" hidden>
+    <h2>Report a bug or idea</h2>
+    <p class="help">Tell us what went wrong or what you’d like to see. It goes straight to the game’s makers.</p>
+    <div class="fbkind"><label class="radio"><input type="radio" name="fbkind" value="bug" checked> <span><b>A bug.</b> Something broke or didn’t work the way it should.</span></label>
+    <label class="radio"><input type="radio" name="fbkind" value="idea"> <span><b>An idea.</b> Something you’d like added or changed.</span></label></div>
+    <textarea id="fbtext" class="fbtext" maxlength="1500" placeholder="What happened, and what were you doing? For example: on Twin Ruins I walked into the side of a ramp and went through it."></textarea>
+    <div class="row" style="align-items:center;gap:10px"><button class="sb p" id="fbsend">Send</button><span class="help" id="fbcount">0 / 1500</span></div>
+    <p class="help" id="fbmsg" role="status"></p>
+    <p class="help">We also send the arena and mode you last played, so we can find the problem. If you’re signed in, your wizard name goes with it.</p>
   </section>
   <section class="hpanel" id="hp_how" hidden>
     <h2>How to play</h2>

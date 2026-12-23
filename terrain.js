@@ -6,15 +6,16 @@ function blankTerrain(){return{h:new Float32Array(TN*TN),p:new Uint8Array(TN*TN)
 // the terrain that the world and the rules read right now
 let TER=blankTerrain();
 const tIdx=(i,j)=>j*TN+i;
-function terrainFade(x,z){const d=Math.hypot(x,z);return d<AR-4?1:d>AR-.8?0:1-(d-(AR-4))/3.2}
+function terrainFade(x,z){if(TER.land)return 1;const d=Math.hypot(x,z);return d<AR-4?1:d>AR-.8?0:1-(d-(AR-4))/3.2}
 function rawH(x,z){
-  const fx=(x+TSPAN)/TCELL,fz=(z+TSPAN)/TCELL;if(fx<0||fz<0||fx>TN-1||fz>TN-1)return 0;
-  const i=Math.min(TN-2,Math.floor(fx)),j=Math.min(TN-2,Math.floor(fz)),u=fx-i,v=fz-j,H=TER.h;
-  return H[tIdx(i,j)]*(1-u)*(1-v)+H[tIdx(i+1,j)]*u*(1-v)+H[tIdx(i,j+1)]*(1-u)*v+H[tIdx(i+1,j+1)]*u*v;
+  const n=TER.n||TN,sp=TER.span||TSPAN,c=TER.cell||TCELL;let fx=(x+sp)/c,fz=(z+sp)/c;
+  if(fx<0||fz<0||fx>n-1||fz>n-1){if(!TER.land)return 0;fx=Math.max(0,Math.min(n-1,fx));fz=Math.max(0,Math.min(n-1,fz))}
+  const i=Math.min(n-2,Math.floor(fx)),j=Math.min(n-2,Math.floor(fz)),u=fx-i,v=fz-j,H=TER.h,k=j*n+i;
+  return H[k]*(1-u)*(1-v)+H[k+1]*u*(1-v)+H[k+n]*(1-u)*v+H[k+n+1]*u*v;
 }
 // height of the ground at a spot, in metres (0 is the old flat island)
 function groundY(x,z){return rawH(x,z)*terrainFade(x,z)}
-function paintAt(x,z){const i=Math.round((x+TSPAN)/TCELL),j=Math.round((z+TSPAN)/TCELL);if(i<0||j<0||i>=TN||j>=TN)return 0;return TER.p[tIdx(i,j)]}
+function paintAt(x,z){const n=TER.n||TN,sp=TER.span||TSPAN,c=TER.cell||TCELL,i=Math.round((x+sp)/c),j=Math.round((z+sp)/c);if(i<0||j<0||i>=n||j>=n)return 0;return TER.p[j*n+i]}
 const WATER_Y=-.35;
 function inWater(x,z){return groundY(x,z)<WATER_Y-.15}
 // ---------- saving: heights in tenths of a metre, run-length coded ----------
@@ -34,8 +35,20 @@ function decodeTerrain(o){
   return T;
 }
 function sanitizeTer(o){if(!o||typeof o!=='object'||typeof o.h!=='string'||o.h.length>40000||(o.p&&(typeof o.p!=='string'||o.p.length>40000)))return null;return encodeTerrain(decodeTerrain(o))}
-function setArenaSize(r){AR=Math.max(30,Math.min(60,+r||36));TSPAN=AR+6;TCELL=2*TSPAN/(TN-1)}
-function useTerrain(map){setArenaSize(map&&map.r);TER=decodeTerrain(map&&map.ter)}
+function setArenaSize(r){AR=Math.max(30,Math.min(90,+r||36));TSPAN=Math.min(66,AR+6);TCELL=2*TSPAN/(TN-1)}
+function useTerrain(map){setArenaSize(map&&map.r);TER=map&&map.gen?genTerrain(map):decodeTerrain(map&&map.ter)}
+// ---------- land that goes on past the arena: the built-in arenas make theirs from a recipe, at finer detail ----------
+const GEN_CACHE={};
+function genTerrain(map){const key=map.name+'|'+map.r;if(GEN_CACHE[key])return GEN_CACHE[key];
+  const n=209,span=map.r+58,cell=2*span/(n-1),T={h:new Float32Array(n*n),p:new Uint8Array(n*n),n,span,cell,land:true};
+  const D=map.gen.dist?map.gen.dist(n,span,cell):null;
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=j*n+i,o=map.gen(-span+i*cell,-span+j*cell,D?D[k]:1e9);T.h[k]=o.h||0;T.p[k]=o.p||0}
+  return GEN_CACHE[key]=T}
+// smooth random hills: the same numbers every time, so every player gets the same land
+function vhash(i,j,s){let h=(i*374761393+j*668265263+s*2147483647)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967295}
+function vnoise(x,z,s){const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j,a=u*u*(3-2*u),b=v*v*(3-2*v);
+  return(vhash(i,j,s)*(1-a)+vhash(i+1,j,s)*a)*(1-b)+(vhash(i,j+1,s)*(1-a)+vhash(i+1,j+1,s)*a)*b}
+function fbm(x,z,s){return vnoise(x/34,z/34,s)*1+vnoise(x/14,z/14,s+7)*.45+vnoise(x/5.5,z/5.5,s+13)*.14}
 function onLava(x,z){return paintAt(x,z)===7&&terrainFade(x,z)>.5}
 // ---------- sculpting brushes (map maker) ----------
 function brush(T,x,z,r,kind,amt,paint){

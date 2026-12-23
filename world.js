@@ -24,10 +24,13 @@ function sInside(s,x,z,m){if(s.k==='pillar')return Math.hypot(x-s.x,z-s.z)<=s.w/
 function solidFloor(x,z,feet,r){let best=-1e9;for(const s of SOL()){if(s.gone||!sInside(s,x,z,(r||0)*.4))continue;const [lx]=sLocal(s,x,z),top=sTopAt(s,lx);if(top<=feet+.6&&top>best)best=top}return best}
 // keep a body out of walls; returns true if something stopped it
 function solidPush(o,feet,ht){let hit=false;
-  for(const s of SOL()){if(s.gone||s.k==='ramp')continue;const top=s.base+s.h;if(top<=feet+.55||s.base>=feet+(ht||1.8))continue;
+  for(const s of SOL()){if(s.gone)continue;const top=s.base+s.h;if(top<=feet+.55||s.base>=feet+(ht||1.8))continue;
     if(s.k==='pillar'){const d=Math.hypot(o.x-s.x,o.z-s.z),need=s.w/2+o.r;if(d<need){const a=d>1e-4?Math.atan2(o.z-s.z,o.x-s.x):0;o.x=s.x+Math.cos(a)*need;o.z=s.z+Math.sin(a)*need;hit=true}continue}
     const [lx,lz]=sLocal(s,o.x,o.z),hw=s.w/2,hd=s.d/2,cx=Math.max(-hw,Math.min(hw,lx)),cz=Math.max(-hd,Math.min(hd,lz)),dx=lx-cx,dz=lz-cz,d=Math.hypot(dx,dz);
-    if(d>=o.r)continue;hit=true;let nx,nz;
+    if(d>=o.r)continue;
+    // a ramp only blocks where its slope is already higher than you can step: its sides near the top, and its tall end
+    if(s.k==='ramp'&&sTopAt(s,cx)<=feet+.55)continue;
+    hit=true;let nx,nz;
     if(d>1e-4){nx=cx+dx/d*o.r;nz=cz+dz/d*o.r}else{const ex=hw-Math.abs(lx),ez=hd-Math.abs(lz);if(ex<ez){nx=Math.sign(lx||1)*(hw+o.r);nz=lz}else{nx=lx;nz=Math.sign(lz||1)*(hd+o.r)}}
     const [wx,wz]=sWorld(s,nx,nz);o.x=wx;o.z=wz}
   return hit}
@@ -93,47 +96,76 @@ function SD(k,x,z,w,d,h,r,y){return{k,x,z,w,d,h,r:r||0,y:y||0}}
 function tower(x,z,size,h,rampDir,face,opens){
   const L=[SD('block',x,z,size,size,h,face||0)],c=Math.cos(rampDir),n=Math.sin(rampDir),len=h*2.3;
   L.push(SD('ramp',x+c*(size/2+len/2),z-n*(size/2+len/2),len,2.4,h,rampDir+Math.PI));
-  const e=size/2-.2,rs=Math.abs(Math.cos(rampDir))>.5?(Math.cos(rampDir)>0?'e':'w'):(Math.sin(rampDir)>0?'s':'n');
+  const rel=rampDir-(face||0),e=size/2-.2,rs=Math.abs(Math.cos(rel))>.5?(Math.cos(rel)>0?'e':'w'):(Math.sin(rel)>0?'s':'n');
   for(const [dx,dz,w,d,side] of[[0,-e,size,.4,'s'],[0,e,size,.4,'n'],[-e,0,.4,size,'w'],[e,0,.4,size,'e']]){
     if(side===rs||(opens||'').includes(side))continue;const [wx,wz]=sWorld({x,z,r:face||0},dx,dz);L.push(SD('block',wx,wz,w,d,.9,face||0,h))}
   return L}
 function lineOf(k,x1,z1,x2,z2,w,h,gaps){const L=[],len=Math.hypot(x2-x1,z2-z1),r=-Math.atan2(z2-z1,x2-x1),n=Math.max(1,Math.round(len/w));
   for(let i=0;i<n;i++){if(gaps&&gaps.includes(i))continue;const t=(i+.5)/n;L.push(SD(k,x1+(x2-x1)*t,z1+(z2-z1)*t,len/n-.05,.7,h,r))}return L}
 const mirror=L=>[...L,...L.map(s=>Object.assign({},s,{x:-s.x,z:-s.z,r:(s.r||0)+Math.PI}))];
-const BIG_ARENAS=()=>{const R=54,sp=R+6;return[
- mapOf({name:'Mirror Isle',theme:'marsh',arena:true,r:R,start:{x:-42,z:0},start2:{x:42,z:0},circle:{x:0,z:0,r:6},
-  ter:shapeTerrain((x,z)=>{const c=Math.hypot(x,z),pond=Math.min(Math.hypot(x,z-30),Math.hypot(x,z+30));let h=0;if(pond<9)h-=2.4*(1-pond/9);const ax=Math.abs(x);if(c>47)h+=1.4*Math.min(1,(c-47)/4);
-    return{h,p:pond<10?2:c<7?1:Math.abs(z)<2.4&&ax>8&&ax<34?4:Math.abs(z-20*Math.sign(x||1))<2&&ax>10&&ax<32?4:0}},sp),
-  solids:[SD('block',0,0,11,11,2.2),SD('ramp',-9.6,0,8.2,3,2.2,0),SD('ramp',9.6,0,8.2,3,2.2,Math.PI),...lineOf('block',-5.3,-5.3,5.3,-5.3,1.7,.9,[2,3]).map(s=>Object.assign(s,{y:2.2})),...lineOf('block',-5.3,5.3,5.3,5.3,1.7,.9,[2,3]).map(s=>Object.assign(s,{y:2.2})),
+// a ruined outpost in the arena's outer ring: a lookout facing the middle, a broken wall in front and some cover
+function outpost(x,z){const d=Math.hypot(x,z),ux=-x/d,uz=-z/d,px=-uz,pz=ux,rd=Math.atan2(z,-x),cx=x+ux*15.5,cz=z+uz*15.5;
+  return[...tower(x,z,6,4,rd,rd,''),...lineOf('bwall',cx-px*4,cz-pz*4,cx+px*4,cz+pz*4,2,2.2,[1]),SD('crate',cx+px*6,cz+pz*6,1.4,1.4,1.4,.3),SD('crate',cx+px*6.2+ux*1.5,cz+pz*6.2+uz*1.5,1.3,1.3,1.3,.7),
+    SD('pillar',x+px*7,z+pz*7,1.3,1.3,3.5),SD('block',x-px*8+ux*3,z-pz*8+uz*3,.9,4,1.6,Math.atan2(uz,ux))]}
+// land that rolls in hills and dips, kept flat under and around everything built, and rising into high ground past the edge
+function landGen(m,base,o){
+  const RR=m.r,sol=(m.solids||[]).map(q=>({x:q.x,z:q.z,c:Math.cos(q.r||0),n:Math.sin(q.r||0),hw:(q.k==='pillar'?q.w:q.w)/2,hd:(q.k==='pillar'?q.w:q.d)/2})),
+    keep=[m.start,m.start2,m.circle].filter(Boolean),seed=o.seed||1,amp=o.hill||3,th=m.theme;
+  const fn=(x,z,md)=>{const b=base(x,z),d=Math.hypot(x,z);let h=b.h||0,p=b.p||0;
+    const sm=t=>t<=0?0:t>=1?1:t*t*(3-2*t),mask=b.flat?0:sm((md-2)/8),n=fbm(x,z,seed);
+    h+=Math.max(-.8,(n-.78)*amp)*mask;
+    // little stones and bumps everywhere a building isn't
+    h+=(vnoise(x/2.2,z/2.2,seed+29)-.5)*.18*mask;
+    const e=d-(RR-3);if(e>0){h+=Math.pow(e,1.22)*.32*(.75+n*.4);if(!p&&e>3)p=th==='frost'?3:th==='ember'?6:e>14&&n>.85?1:5;if(e>22&&n>.9)p=th==='frost'?3:1}
+    else if(!p&&mask>.5&&n>1.02)p=th==='frost'?3:th==='ember'?6:5;
+    return{h,p}};
+  // how far each spot is from the nearest thing built, worked out once over the whole grid
+  fn.dist=(n,span,cell)=>{const D=new Float32Array(n*n).fill(1e9),M=12;
+    const put=(q,f)=>{const ext=Math.hypot(q.hw||0,q.hd||0)+(q.rr||0)+M,i0=Math.max(0,Math.floor((q.x-ext+span)/cell)),i1=Math.min(n-1,Math.ceil((q.x+ext+span)/cell)),j0=Math.max(0,Math.floor((q.z-ext+span)/cell)),j1=Math.min(n-1,Math.ceil((q.z+ext+span)/cell));
+      for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const v=f(-span+i*cell,-span+j*cell),k=j*n+i;if(v<D[k])D[k]=v}};
+    for(const q of sol)put(q,(x,z)=>{const dx=x-q.x,dz=z-q.z,lx=dx*q.c-dz*q.n,lz=dx*q.n+dz*q.c;return Math.hypot(Math.max(0,Math.abs(lx)-q.hw),Math.max(0,Math.abs(lz)-q.hd))});
+    for(const k of keep){const rr=k.r||5;put({x:k.x,z:k.z,rr},(x,z)=>Math.max(0,Math.hypot(x-k.x,z-k.z)-rr))}
+    return D};
+  return fn}
+function arenaOf(o){const m=mapOf(o);
+  // nothing grows or stands inside a building, a ramp or the spots where teams start
+  const S=(m.solids||[]).map(q=>Object.assign({},q)),clear=[m.start,m.start2].filter(Boolean);
+  m.props=m.props.filter(p=>!S.some(q=>sInside(q,p.x,p.z,1+(PROPS[p.t]&&PROPS[p.t].r||0)*p.s))&&!clear.some(c=>Math.hypot(p.x-c.x,p.z-c.z)<6));
+  m.gen=landGen(m,o.base,o.land||{});m.land=true;return m}
+const BIG_ARENAS=()=>{const R=72;return[
+ arenaOf({name:'Mirror Isle',theme:'marsh',arena:true,r:R,start:{x:-42,z:0},start2:{x:42,z:0},circle:{x:0,z:0,r:6},
+  land:{seed:3,hill:3.4},base:(x,z)=>{const c=Math.hypot(x,z),pond=Math.min(Math.hypot(x,z-30),Math.hypot(x,z+30));let h=0;if(pond<9)h-=2.4*(1-pond/9);const ax=Math.abs(x);
+    return{h,flat:pond<11,p:pond<10?2:c<7?1:Math.abs(z)<2.4&&ax>8&&ax<34?4:Math.abs(z-20*Math.sign(x||1))<2&&ax>10&&ax<32?4:0}},
+  solids:[...outpost(-22,-60),...outpost(22,-60),...outpost(22,60),...outpost(-22,60),SD('block',0,0,11,11,2.2),SD('ramp',-9.6,0,8.2,3,2.2,0),SD('ramp',9.6,0,8.2,3,2.2,Math.PI),...lineOf('block',-5.3,-5.3,5.3,-5.3,1.7,.9,[2,3]).map(s=>Object.assign(s,{y:2.2})),...lineOf('block',-5.3,5.3,5.3,5.3,1.7,.9,[2,3]).map(s=>Object.assign(s,{y:2.2})),
    ...mirror([...tower(-38,-12,6,4,0,0,'n'),...tower(-38,12,6,4,0,0,'s'),SD('plank',-38,0,18,2.6,.25,Math.PI/2,3.9),
     ...lineOf('bwall',-22,-8,-22,8,2,2.4),SD('block',-26,-20,4,.8,1.6,.4),SD('block',-26,20,4,.8,1.6,-.4),SD('block',-14,-14,.8,4,1.6),SD('block',-14,14,.8,4,1.6),
     SD('crate',-18,-24,1.4,1.4,1.4,.3),SD('crate',-16.4,-24.4,1.4,1.4,1.4,.1),SD('crate',-17.2,-24,1.2,1.2,1.2,.2,1.4),SD('crate',-18,24,1.4,1.4,1.4,.5),SD('crate',-30,-4,1.3,1.3,1.3),SD('crate',-30,4,1.3,1.3,1.3,.4),
     SD('pillar',-10,-30,1.4,1.4,5),SD('pillar',-10,30,1.4,1.4,5),SD('ice',-6,-34,4,.6,2.2,.2),SD('block',-44,-26,8,.9,2.6,.8),SD('block',-44,26,8,.9,2.6,-.8)])],
-  props:[...scatter('rock',16,26,R-4,201,.6,1.5),...scatter('mush',28,8,R-3,203),...ringProps('lantern',12,R-3,.2),...scatter('pine',10,40,R-3,205,.9,1.4)]}),
- mapOf({name:'Twin Ruins',theme:'autumn',arena:true,r:R,start:{x:-43,z:0},start2:{x:43,z:0},circle:{x:0,z:0,r:6.5},
-  ter:shapeTerrain((x,z)=>{const ax=Math.abs(x);let h=ax<4?-2.2*(1-ax/4):Math.hypot(x,z)>46?1.8*Math.min(1,(Math.hypot(x,z)-46)/5):0;h+=Math.sin(z*.18)*.3*(ax>5&&ax<10?1:0);return{h,p:ax<4.5?2:ax>36?1:Math.abs(z)<2&&ax>6?4:0}},sp),
-  solids:[SD('plank',0,0,11,4,.3,0,2.3),SD('plank',0,-26,11,3.2,.3,0,2.3),SD('plank',0,26,11,3.2,.3,0,2.3),
-   ...mirror([SD('block',-18,-10,10,8,3.4),SD('ramp',-18,-2.25,7.5,2.6,3.4,Math.PI/2),...lineOf('bwall',-23,-14,-13,-14,2.5,2.2),SD('block',-18,10,10,8,3.4),SD('ramp',-18,2.25,7.5,2.6,3.4,-Math.PI/2),
+  props:[...scatter('rock',28,26,R-4,201,.6,1.5),...scatter('mush',40,8,R-3,203),...ringProps('lantern',12,R-3,.2),...scatter('pine',24,40,R-3,205,.9,1.4)]}),
+ arenaOf({name:'Twin Ruins',theme:'autumn',arena:true,r:R,start:{x:-43,z:0},start2:{x:43,z:0},circle:{x:0,z:0,r:6.5},
+  land:{seed:5,hill:3.6},base:(x,z)=>{const ax=Math.abs(x);let h=ax<4?-2.2*(1-ax/4):0;h+=Math.sin(z*.18)*.3*(ax>5&&ax<10?1:0);return{h,flat:ax<7,p:ax<4.5?2:Math.abs(z)<2&&ax>6&&ax<60?4:0}},
+  solids:[...outpost(-22,-60),...outpost(22,-60),...outpost(22,60),...outpost(-22,60),SD('plank',0,0,11,4,.3,0,2.3),SD('plank',0,-26,11,3.2,.3,0,2.3),SD('plank',0,26,11,3.2,.3,0,2.3),
+   ...mirror([SD('block',-18,-10,10,8,3.4),SD('ramp',-19.4,-2.25,7.5,2.6,3.4,Math.PI/2),...lineOf('bwall',-23,-14,-13,-14,2.5,2.2),SD('block',-18,10,10,8,3.4),SD('ramp',-16.6,2.25,7.5,2.6,3.4,-Math.PI/2),
     SD('block',-13.4,-6.4,.6,1.4,1,0,3.4),SD('block',-13.4,6.4,.6,1.4,1,0,3.4),...lineOf('bwall',-23,14,-13,14,2.5,2.2),
     ...tower(-36,-22,7,5,0),...tower(-36,22,7,5,0),SD('block',-30,0,1,7,1.6),SD('crate',-26,-3,1.4,1.4,1.4),SD('crate',-26,3,1.4,1.4,1.4,.3),SD('crate',-25,1.4,1.2,1.2,1.2,.6,1.4),
     SD('pillar',-8,-18,1.2,1.2,4.5),SD('pillar',-8,18,1.2,1.2,4.5),SD('pillar',-8,-34,1.2,1.2,3),SD('block',-10,-40,6,.8,1.6,.3),SD('block',-10,40,6,.8,1.6,-.3)])],
-  props:[...scatter('oak',12,38,R-3,211,.9,1.4),...scatter('rock',12,10,R-4,213,.6,1.3),...scatter('bush',30,6,R-2,217),...ringProps('lantern',10,R-3,.1)]}),
- mapOf({name:'Frost Ring',theme:'frost',arena:true,r:R,start:{x:-41,z:0},start2:{x:41,z:0},circle:{x:0,z:0,r:7},
-  ter:shapeTerrain((x,z)=>{const c=Math.hypot(x,z);const ridge=Math.max(0,1-Math.abs(c-20)/4)*3.4;const gap=Math.min(1,Math.min(Math.abs(z),Math.abs(x))/5);const lake=c<9?-1.8*(1-c/9):0;
-    return{h:ridge*(.15+.85*gap)+lake,p:c<9?2:ridge*gap>1.2?3:0}},sp),
-  solids:[SD('pillar',0,0,1.8,1.8,6),
+  props:[...scatter('oak',26,38,R-3,211,.9,1.4),...scatter('rock',22,10,R-4,213,.6,1.3),...scatter('bush',46,6,R-2,217),...ringProps('lantern',10,R-3,.1)]}),
+ arenaOf({name:'Frost Ring',theme:'frost',arena:true,r:R,start:{x:-41,z:0},start2:{x:41,z:0},circle:{x:0,z:0,r:7},
+  land:{seed:9,hill:2.6},base:(x,z)=>{const c=Math.hypot(x,z);const ridge=Math.max(0,1-Math.abs(c-20)/4)*3.4;const gap=Math.min(1,Math.min(Math.abs(z),Math.abs(x))/5);const lake=c<9?-1.8*(1-c/9):0;
+    return{h:ridge*(.15+.85*gap)+lake,flat:c<27,p:c<9?2:ridge*gap>1.2?3:0}},
+  solids:[...outpost(-22,-60),...outpost(22,-60),...outpost(22,60),...outpost(-22,60),SD('pillar',0,0,1.8,1.8,6),
    ...mirror([...lineOf('ice',-12,-4,-12,4,2.6,2.4),...lineOf('ice',-4,-12,4,-12,2.6,2.4),SD('block',-28,-8,.9,6,1.8),SD('block',-28,8,.9,6,1.8),
     ...tower(-40,-16,6,4.5,0,0,'n'),...tower(-40,16,6,4.5,0,0,'s'),SD('plank',-40,0,26,2.6,.25,Math.PI/2,4.4),SD('pillar',-22,-28,1.4,1.4,4),SD('pillar',-22,28,1.4,1.4,4),
     SD('crate',-32,-30,1.4,1.4,1.4),SD('crate',-30.6,-30.4,1.4,1.4,1.4,.3),SD('ice',-30,24,4,.7,2.4,.6),SD('block',-16,-36,6,.8,1.6,.5),SD('block',-16,36,6,.8,1.6,-.5)])],
-  props:[...scatter('crystal',12,8,R-4,221),...ringProps('stone',8,20,.4,1.2),...scatter('pine',16,30,R-3,223,.9,1.5),...scatter('rock',10,24,R-3,227,.6,1.4)]}),
- mapOf({name:'Ember Crater',theme:'ember',arena:true,r:R,start:{x:-42,z:0},start2:{x:42,z:0},circle:{x:0,z:0,r:6},
-  ter:shapeTerrain((x,z)=>{const c=Math.hypot(x,z);let h=c<7?2.6:c<12?2.6*(1-(c-7)/5)-.6*((c-7)/5):c<20?-.6:c>46?1.6*Math.min(1,(c-46)/6):c<30?-.6*(1-(c-20)/10):0;
-    const lava=c>11&&c<19&&!(Math.abs(z)<2.2||Math.abs(x)<2.2);return{h,p:lava?7:c<7?1:c<12?6:0}},sp),
-  solids:[SD('plank',0,-15,2.8,9,.3,0,-.2),SD('plank',0,15,2.8,9,.3,0,-.2),SD('plank',-15,0,9,2.8,.3,0,-.2),SD('plank',15,0,9,2.8,.3,0,-.2),
+  props:[...scatter('crystal',18,8,R-4,221),...ringProps('stone',8,20,.4,1.2),...scatter('pine',30,30,R-3,223,.9,1.5),...scatter('rock',20,24,R-3,227,.6,1.4)]}),
+ arenaOf({name:'Ember Crater',theme:'ember',arena:true,r:R,start:{x:-42,z:0},start2:{x:42,z:0},circle:{x:0,z:0,r:6},
+  land:{seed:11,hill:3},base:(x,z)=>{const c=Math.hypot(x,z);let h=c<7?2.6:c<12?2.6*(1-(c-7)/5)-.6*((c-7)/5):c<20?-.6:c<30?-.6*(1-(c-20)/10):0;
+    const lava=c>11&&c<19&&!(Math.abs(z)<2.2||Math.abs(x)<2.2);return{h,flat:c<31,p:lava?7:c<7?1:c<12?6:0}},
+  solids:[...outpost(-22,-60),...outpost(22,-60),...outpost(22,60),...outpost(-22,60),SD('plank',0,-15,2.8,9,.3,0,-.2),SD('plank',0,15,2.8,9,.3,0,-.2),SD('plank',-15,0,9,2.8,.3,0,-.2),SD('plank',15,0,9,2.8,.3,0,-.2),
    SD('block',0,0,1.2,6,1.6),SD('block',0,0,6,1.2,1.6),
    ...mirror([...tower(-36,-20,6,4,0),...tower(-36,20,6,4,0),...lineOf('bwall',-28,-10,-28,10,2.5,2.4,[3]),SD('pillar',-24,-24,1.6,1.6,4.5),SD('pillar',-24,24,1.6,1.6,4.5),
     SD('crate',-32,-2,1.4,1.4,1.4),SD('crate',-32,2,1.4,1.4,1.4,.4),SD('block',-22,-36,6,.9,1.8,.6),SD('block',-22,36,6,.9,1.8,-.6),SD('block',-44,-8,.9,5,2),SD('block',-44,8,.9,5,2)])],
-  props:[...ringProps('crystal',6,9,.5),...scatter('rock',26,22,R-3,231,.7,1.9),...ringProps('stone',8,26,0,1.3)]}),
+  props:[...ringProps('crystal',6,9,.5),...scatter('rock',40,22,R-3,231,.7,1.9),...ringProps('stone',8,26,0,1.3)]}),
 ]};
 // ---------- team-battle game modes ----------
 const MODES={
@@ -141,6 +173,7 @@ const MODES={
  clash:{n:'Team clash',d:'Fallen wizards come back after a few seconds. The first team to knock out 15 wizards wins.'},
  circle:{n:'Hold the circle',d:'Stand in the glowing circle with no enemy in it to score. First team to 100 points wins.'},
  relic:{n:'Relic run',d:'Grab the other team’s relic and carry it to your own while yours is safe at home. First to 3 captures wins.'},
+ flag:{n:'Capture the flag',d:'Bring the other team’s flag back to your base. Once a team’s flag is captured, its wizards stop coming back after they fall. Knock them all out to win.'},
 };
 const CLASH_WIN=15,CIRCLE_WIN=100,RELIC_WIN=3,RESPAWN=4.5;
 // ---------- what the modes put on the field: the circle, the relics and their stands ----------
@@ -154,6 +187,10 @@ function modeMark(kind,team){
     g.userData={ring,disc};g.position.set(c.x,surfaceY(c.x,c.z,groundY(c.x,c.z)+20)+.06,c.z)}
   else if(kind==='stand'){const s=A.relics[team];const base=new T.Mesh(new T.CylinderGeometry(1.1,1.3,.5,16),mat('stone',0x8a8478,{shared:false}));base.position.y=.25;g.add(base);
     const ring=new T.Mesh(new T.TorusGeometry(1.25,.07,8,40),new T.MeshBasicMaterial({color:TEAMS[team].hex}));ring.rotation.x=Math.PI/2;ring.position.y=.52;g.add(ring);g.position.set(s.hx,groundY(s.hx,s.hz),s.hz)}
+  else if(kind==='flag'){const pole=new T.Mesh(new T.CylinderGeometry(.06,.07,3.2,8),mat('wood',0x6b4a2e,{shared:false}));pole.position.y=1.6;g.add(pole);
+    const top=new T.Mesh(new T.SphereGeometry(.12,10,8),mat('metal',0xe0a94a,{shared:false}));top.position.y=3.25;g.add(top);
+    const cg=new T.PlaneGeometry(1.6,1,12,6);cg.translate(.8,0,0);const cloth=new T.Mesh(cg,new T.MeshStandardMaterial({color:TEAMS[team].hex,emissive:TEAMS[team].hex,emissiveIntensity:.25,side:T.DoubleSide,roughness:.8}));cloth.position.y=2.6;g.add(cloth);
+    cloth.userData.base=cg.attributes.position.array.slice();const light=new T.PointLight(TEAMS[team].hex,.9,8);light.position.y=2.4;g.add(light);g.userData={cloth}}
   else{const core=new T.Mesh(new T.OctahedronGeometry(.45,0),new T.MeshStandardMaterial({color:TEAMS[team].hex,emissive:TEAMS[team].hex,emissiveIntensity:.9,roughness:.2,flatShading:true}));
     const halo=new T.Mesh(new T.SphereGeometry(.8,16,12),new T.MeshBasicMaterial({color:TEAMS[team].hex,transparent:true,opacity:.18,depthWrite:false,blending:T.AdditiveBlending}));
     const light=new T.PointLight(TEAMS[team].hex,1.2,9);g.add(core,halo,light);g.userData={core}}
@@ -161,11 +198,18 @@ function modeMark(kind,team){
   const m={kind,team,obj:g,el};A.marks.push(m);return m}
 function renderModes(dt){
   if(!arenaOn()||!A)return;const md=A.mode,ex=md==='explore';
-  if(!A.marks.length){if(md==='circle'||ex)modeMark('circle');if(md==='relic'||ex)for(const t of[0,1]){modeMark('stand',t);if(md==='relic')modeMark('relic',t)}}
+  if(!A.marks.length){if(md==='circle'||ex)modeMark('circle');if(md==='relic'||md==='flag'||ex)for(const t of[0,1]){modeMark('stand',t);if(md==='relic')modeMark('relic',t);if(md==='flag')modeMark('flag',t)}}
   for(const m of A.marks){let x,y,z,txt='';
     if(m.kind==='circle'){const o=A.cOwner,col=o>=0?TEAMS[o].hex:o===-2?0xff6b6b:0xffffff;m.obj.userData.ring.material.color.setHex(col);m.obj.userData.disc.material.color.setHex(col);m.obj.userData.disc.material.opacity=.12+Math.sin(st.t*3)*.04;
       x=m.obj.position.x;z=m.obj.position.z;y=m.obj.position.y+2.4;txt=ex?'Circle (Hold the circle)':o>=0?`${TEAMS[o].n} holds the circle`:o===-2?'Contested':'The circle'}
-    else if(m.kind==='stand'){x=m.obj.position.x;z=m.obj.position.z;y=m.obj.position.y+(md==='relic'?3.4:2);txt=ex?`${TEAMS[m.team].n} base`:''}
+    else if(m.kind==='stand'){x=m.obj.position.x;z=m.obj.position.z;y=m.obj.position.y+(md==='relic'||md==='flag'?4.2:2);txt=ex?`${TEAMS[m.team].n} base`:''}
+    else if(m.kind==='flag'){const r=A.relics[m.team];const who=r.carrier==='me'?st.p:r.carrier?[...st.mons,...st.allies].find(a=>a.id===r.carrier):null;let cx=r.x,cz=r.z,cy;
+      if(who){cx=who.x-Math.cos(who===st.p?yaw:who.face||0)*.5;cz=who.z-Math.sin(who===st.p?yaw:who.face||0)*.5;cy=groundY(cx,cz)+(who.y||0)+.4}else cy=r.home||r.taken?groundY(r.x,r.z)+.5:surfaceY(r.x,r.z,groundY(r.x,r.z)+3);
+      m.obj.position.set(cx,cy,cz);m.obj.scale.setScalar(who?.6:1);
+      const cl=m.obj.userData.cloth,a=cl.geometry.attributes.position,b=cl.userData.base;for(let i=0;i<a.count;i++){const px=b[i*3];a.array[i*3+2]=Math.sin(px*3-st.t*7+m.team)*.12*px}a.needsUpdate=true;
+      x=cx;y=cy+3.6;z=cz;
+      txt=r.taken?`${TEAMS[m.team].n} flag captured`:r.carrier==='me'?'Bring it to your base':r.carrier?`${TEAMS[m.team].n} flag (carried)`:r.home?`${TEAMS[m.team].n} flag`:`${TEAMS[m.team].n} flag (dropped)`;
+      if(who&&Math.random()<.4)FX.trail(cx,cy+2.4,cz,'arcane',.5)}
     else{const r=A.relics[m.team];let cx=r.x,cz=r.z,cy;const who=r.carrier==='me'?st.p:r.carrier?[...st.mons,...st.allies].find(a=>a.id===r.carrier):null;
       if(who){cx=who.x;cz=who.z;cy=groundY(cx,cz)+(who.y||0)+3}else cy=(r.home?groundY(cx,cz)+.5:surfaceY(cx,cz,groundY(cx,cz)+3))+1.1+Math.sin(st.t*2)*.15;
       m.obj.position.set(cx,cy,cz);m.obj.userData.core.rotation.y+=dt*1.5;x=cx;y=cy+.9;z=cz;
