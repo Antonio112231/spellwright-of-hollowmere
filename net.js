@@ -147,7 +147,7 @@ function sendTick(){if(!NET.live||!NET.matchCh||!st)return;const p=st.p,pk={t:'s
   if(E.length)pk.e=E.slice(0,120);
   if(NET.out.fx.length)pk.fx=NET.out.fx;if(NET.out.h.length)pk.h=NET.out.h;if(NET.out.k.length)pk.k=NET.out.k;NET.out={fx:[],h:[],k:[],kf:NET.out.kf,wb:NET.out.wb};
   if(NET.host&&A){pk.b=[...st.mons,...st.allies].filter(a=>a.bot).map(a=>[a.id,R2(a.x),R2(a.z),R2(a.face||0),Math.round(Math.max(0,a.hp)),Math.round(a.shield||0),a.dead||a.hp<=0?1:0,a.invisT>0?1:0,a.morphT>0?a.morph:'',a.bubbleT>0?1:0,a.slowT>0?1:0,a.stunT>0?1:0,R2(a.y||0)]);
-    pk.r={round:A.round,phase:A.phase,score:A.score,win:A.lastWin??-1,t:R2(Math.max(0,A.t)),co:A.cOwner,tl:Math.round(A.tLeft),rel:A.relics.map(r=>[R2(r.x),R2(r.z),r.home?1:0,r.carrier?(r.carrier==='me'?NET.me.id:r.carrier):0])};
+    pk.r={round:A.round,phase:A.phase,score:A.score,win:A.lastWin??-1,t:R2(Math.max(0,A.t)),co:A.cOwner,tl:Math.round(A.tLeft),rel:A.relics.map(r=>[R2(r.x),R2(r.z),r.home?1:0,r.carrier?(r.carrier==='me'?NET.me.id:r.carrier):0,r.taken?1:0]),lost:A.lost.map(Number),ew:A.elimWin};
     if(A.phase==='wait'){const humans=NET.roster.filter(r=>!r.bot&&!r.me).map(r=>r.id);if(humans.every(id=>NET.present.has(id))&&A.t>1.5)A.t=1.5}}
   if(NET.out.kf&&NET.out.kf.length){pk.kf=NET.out.kf;NET.out.kf=[]}if(NET.out.wb&&NET.out.wb.length){pk.wb=NET.out.wb;NET.out.wb=[]}
   try{NET.matchCh.send({type:'broadcast',event:'s',payload:pk})}catch(e){}

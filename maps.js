@@ -56,7 +56,7 @@ const EXAMPLE_MAPS=()=>[
 ];
 function sanitizeMap(x){
   if(!x||typeof x!=='object')return null;const num=(v,a,b,d)=>{v=+v;return isFinite(v)?Math.max(a,Math.min(b,v)):d};
-  const RR=x.r?Math.max(30,Math.min(60,+x.r||36)):36,AR=RR;const m={v:1,name:String(x.name||'My map').replace(/[<>"'&]/g,'').trim().slice(0,32)||'My map',theme:Object.prototype.hasOwnProperty.call(THEMES,x.theme)?x.theme:'marsh',props:[],spawns:[],start:{x:0,z:0},waves:[],rules:{}};
+  const RR=x.r?Math.max(30,Math.min(90,+x.r||36)):36,AR=RR;const m={v:1,name:String(x.name||'My map').replace(/[<>"'&]/g,'').trim().slice(0,32)||'My map',theme:Object.prototype.hasOwnProperty.call(THEMES,x.theme)?x.theme:'marsh',props:[],spawns:[],start:{x:0,z:0},waves:[],rules:{}};
   for(const p of(Array.isArray(x.props)?x.props:[]).slice(0,300)){if(!p||!Object.prototype.hasOwnProperty.call(PROPS,p.t))continue;const q={t:p.t,x:R1(num(p.x,-AR,AR,0)),z:R1(num(p.z,-AR,AR,0)),s:R1(num(p.s,.4,2.5,1)),r:Math.round(num(p.r,-7,7,0)*100)/100};const d=Math.hypot(q.x,q.z);if(d>AR-.5){q.x=R1(q.x*(AR-.5)/d);q.z=R1(q.z*(AR-.5)/d)}m.props.push(q)}
   for(const s of(Array.isArray(x.spawns)?x.spawns:[]).slice(0,8)){if(!s)continue;const q={x:R1(num(s.x,-AR,AR,0)),z:R1(num(s.z,-AR,AR,0))};const d=Math.hypot(q.x,q.z);if(d>AR-1){q.x=R1(q.x*(AR-1)/d);q.z=R1(q.z*(AR-1)/d)}m.spawns.push(q)}
   if(x.start){m.start={x:R1(num(x.start.x,-AR+2,AR-2,0)),z:R1(num(x.start.z,-AR+2,AR-2,0))}}

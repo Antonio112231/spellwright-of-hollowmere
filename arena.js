@@ -24,7 +24,7 @@ function arenaSetup(){
   A=null;if(!level||level.kind!=='arena')return;
   const myR=level.roster.find(r=>r.me);st.p.team=myR?myR.team:0;st.p.name=myR?myR.name:'You';
   const mode=level.explore?'explore':MODES[level.mode]?level.mode:'elim';
-  A={round:0,score:[0,0],phase:mode==='explore'?'fight':'wait',t:2,host:!!level.host,kills:{},feed:[],over:false,mode,marks:[],cOwner:-1,tLeft:480,
+  A={round:0,score:[0,0],phase:mode==='explore'?'fight':'wait',t:2,host:!!level.host,kills:{},feed:[],over:false,mode,marks:[],cOwner:-1,tLeft:480,lost:[false,false],elimWin:-1,
     relics:[0,1].map(t=>{const s=t===0?level.map.start:level.map.start2;return{x:s.x,z:s.z,hx:s.x,hz:s.z,home:true,carrier:null}})};
   for(const r of level.roster){if(r.me)continue;const a=newActor(r);(r.team===st.p.team?st.allies:st.mons).push(a)}
   st.state=level.online?'play':'menu';paused=!level.online;st.p.fly=false;
@@ -38,7 +38,7 @@ function resetMe(){const p=st.p,R=level.map.rules,sl=teamSlot(level.roster.find(
 function clearRound(){for(const k of['shots','orbs','runes','rains','objs','portals','pets','builds'])for(const o of st[k])dropMesh(o);
   st.shots=[];st.orbs=[];st.runes=[];st.rains=[];st.objs=[];st.portals=[];st.pets=[];st.builds=[];st.wards=[];st.pwards=[];st.threads=[]}
 function startRound(n){
-  A.round=n;A.phase='count';A.t=3;clearRound();resetMe();if(typeof solidsReset==='function')solidsReset();A.relics.forEach(r=>{r.x=r.hx;r.z=r.hz;r.home=true;r.carrier=null});
+  A.round=n;A.phase='count';A.t=3;clearRound();resetMe();if(typeof solidsReset==='function')solidsReset();A.relics.forEach(r=>{r.x=r.hx;r.z=r.hz;r.home=true;r.carrier=null;r.taken=false});A.lost=[false,false];A.elimWin=-1;
   for(const a of[...st.mons,...st.allies]){if(a.remote){a.dead=false;continue}const sl=teamSlot(a.id),sp=spawnSpot(sl.team,sl.i,sl.n);Object.assign(a,{x:sp.x,z:sp.z,face:sp.face,hp:100,max:100,dead:false,shield:0,cd:1.5+Math.random(),stunT:0,slowT:0,frozenT:0,burnT:0,poisonT:0,bubbleT:0,morphT:0,wetT:0,invisT:0,confT:0,blindT:0})}
   banner(respawnMode()?MODES[A.mode].n:`Round ${n}`);
 }
@@ -47,21 +47,24 @@ function teamOfId(id){if(id==='me')return st.p.team;const a=[...st.mons,...st.al
 function aliveTeam(t){let n=0;if(st.p.team===t&&!st.p.dead)n++;for(const a of[...st.mons,...st.allies])if(a.team===t&&a.hp>0&&!a.dead)n++;return n}
 function arenaTick(dt){
   if(!arenaOn())return;A.t-=dt;if(A.mode==='explore')return;if(!A.host&&respawnMode()&&A.phase==='fight')A.tLeft-=dt;
-  if(respawnMode()&&st.p.dead&&A.phase==='fight'){st.p.backT=(st.p.backT??RESPAWN)-dt;if(st.p.backT<=0){resetMe();banner('Back in the fight');FX.burst(st.p.x,groundY(st.p.x,st.p.z)+1,st.p.z,TEAMS[st.p.team].hex,24);if(typeof netNow==='function')netNow()}}
+  if(respawnMode()&&st.p.dead&&A.phase==='fight'&&!canComeBack(st.p.team))st.p.backT=undefined;
+  else if(respawnMode()&&st.p.dead&&A.phase==='fight'){st.p.backT=(st.p.backT??RESPAWN)-dt;if(st.p.backT<=0){resetMe();banner('Back in the fight');FX.burst(st.p.x,groundY(st.p.x,st.p.z)+1,st.p.z,TEAMS[st.p.team].hex,24);if(typeof netNow==='function')netNow()}}
   if(!A.host){if(A.phase==='count'&&A.t<=0)A.phase='fight';return}
   if(A.phase==='wait'&&A.t<=0){startRound(1);netRound()}
   else if(A.phase==='count'&&A.t<=0){A.phase='fight';banner('Fight!');netRound()}
   else if(A.phase==='fight'){
     if(A.mode==='elim'){const g=aliveTeam(0),v=aliveTeam(1);if(!g||!v){const w=g?0:v?1:-1;if(w>=0)A.score[w]++;A.phase='end';A.t=3.2;A.lastWin=w;
       banner(w<0?'Nobody is left standing':`${TEAMS[w].n} wins the round`);if(w>=0)FX.light(st.p.x,3,st.p.z,TEAMS[w].hex,3,.6,30);netRound()}}
-    else{for(const a of[...st.mons,...st.allies])if(a.bot&&!a.remote&&(a.dead||a.hp<=0)){a.backT=(a.backT??RESPAWN)-dt;if(a.backT<=0){a.backT=undefined;respawnActor(a)}}
+    else{for(const a of[...st.mons,...st.allies])if(a.bot&&!a.remote&&(a.dead||a.hp<=0)&&canComeBack(a.team)){a.backT=(a.backT??RESPAWN)-dt;if(a.backT<=0){a.backT=undefined;respawnActor(a)}}
       modeTick(dt)}}
   else if(A.phase==='end'&&A.t<=0){if(A.score[0]>=ROUND_WIN||A.score[1]>=ROUND_WIN){A.phase='over';A.t=1e9;netRound();matchOver()}else{startRound(A.round+1);netRound()}}
 }
+// in capture the flag a team whose flag was captured stays down
+function canComeBack(t){return!(A&&A.mode==='flag'&&A.lost[t])}
 // everyone in the match with a place on the field, for the circle and the relics
 function fighters(){const L=[];if(!st.p.dead)L.push({id:'me',team:st.p.team,x:st.p.x,z:st.p.z});for(const a of[...st.mons,...st.allies])if(a.team!==undefined&&!a.dead&&a.hp>0)L.push({id:a.id,team:a.team,x:a.x,z:a.z});return L}
 function modeTick(dt){
-  const win=A.mode==='clash'?CLASH_WIN:A.mode==='circle'?CIRCLE_WIN:RELIC_WIN;A.tLeft-=dt;
+  const win=A.mode==='clash'?CLASH_WIN:A.mode==='circle'?CIRCLE_WIN:A.mode==='flag'?99:RELIC_WIN;A.tLeft-=dt;
   if(A.mode==='circle'){A.cT=(A.cT||0)+dt;if(A.cT>=.5){A.cT=0;const c=level.map.circle||{x:0,z:0,r:6},inn=[0,0];for(const f of fighters())if(Math.hypot(f.x-c.x,f.z-c.z)<c.r)inn[f.team]++;
     const was=A.cOwner;A.cOwner=inn[0]&&inn[1]?-2:inn[0]?0:inn[1]?1:-1;if(A.cOwner>=0)A.score[A.cOwner]+=1;if(A.cOwner!==was){if(A.cOwner>=0)banner(`${TEAMS[A.cOwner].n} holds the circle`);else if(A.cOwner===-2)banner('The circle is contested');netRound()}}}
   if(A.mode==='relic'){const F=fighters(),byId=id=>F.find(f=>f.id===id);
@@ -71,25 +74,38 @@ function modeTick(dt){
       for(const f of F){if(Math.hypot(f.x-r.x,f.z-r.z)>1.8)continue;
         if(f.team!==t){r.carrier=f.id;r.home=false;banner(`${nameOf(f.id)} took the ${TEAMS[t].n} relic`);netRound();break}
         if(!r.home){r.home=true;r.x=r.hx;r.z=r.hz;banner(`The ${TEAMS[t].n} relic is back home`);netRound();break}}}}
+  if(A.mode==='flag'){const F=fighters(),byId=id=>F.find(f=>f.id===id);
+    for(let t=0;t<2;t++){const r=A.relics[t];if(r.taken)continue;
+      if(r.carrier){const c=byId(r.carrier);if(!c){r.carrier=null;banner(`The ${TEAMS[t].n} flag was dropped`);netRound();continue}r.x=c.x;r.z=c.z;
+        const mine=A.relics[c.team];if(Math.hypot(c.x-mine.hx,c.z-mine.hz)<3.2&&(mine.home||mine.taken)){A.score[c.team]++;r.carrier=null;r.taken=true;r.home=false;r.x=mine.hx+2;r.z=mine.hz+2;A.lost[t]=true;
+          banner(`${nameOf(c.id)} captured the ${TEAMS[t].n} flag. ${TEAMS[t].n} can’t come back now`);FX.light(mine.hx,3,mine.hz,TEAMS[c.team].hex,3,.8,30);netRound()}continue}
+      for(const f of F){if(Math.hypot(f.x-r.x,f.z-r.z)>1.8)continue;
+        if(f.team!==t){r.carrier=f.id;r.home=false;banner(`${nameOf(f.id)} took the ${TEAMS[t].n} flag`);netRound();break}
+        if(!r.home){r.home=true;r.x=r.hx;r.z=r.hz;banner(`The ${TEAMS[t].n} flag is back at its base`);netRound();break}}}
+    for(let t=0;t<2;t++)if(A.lost[t]&&!aliveTeam(t)&&A.elimWin<0){A.elimWin=1-t;banner(`${TEAMS[t].n} has no one left`);A.phase='over';A.t=1e9;netRound();matchOver();return}}
   if(A.score[0]>=win||A.score[1]>=win||A.tLeft<=0){A.phase='over';A.t=1e9;netRound();matchOver()}
 }
 // a round message from the host, for everyone else
 function applyRound(m){
   if(!arenaOn())return;const was=A.phase,wasRound=A.round;A.score=m.score;A.round=m.round;A.lastWin=m.win;if(m.co!==undefined){if(m.co!==A.cOwner&&m.co>=0)banner(`${TEAMS[m.co].n} holds the circle`);A.cOwner=m.co}if(m.tl!==undefined)A.tLeft=m.tl;
-  if(Array.isArray(m.rel))m.rel.forEach((q,t)=>{const r=A.relics[t];if(!r||!q)return;r.x=q[0];r.z=q[1];r.home=!!q[2];r.carrier=q[3]?(typeof NET!=='undefined'&&NET.me&&q[3]===NET.me.id?'me':q[3]):null});
+  if(Array.isArray(m.lost))A.lost=[!!m.lost[0],!!m.lost[1]];if(m.ew!==undefined)A.elimWin=m.ew;
+  if(Array.isArray(m.rel))m.rel.forEach((q,t)=>{const r=A.relics[t];if(!r||!q)return;r.x=q[0];r.z=q[1];r.home=!!q[2];r.taken=!!q[4];r.carrier=q[3]?(typeof NET!=='undefined'&&NET.me&&q[3]===NET.me.id?'me':q[3]):null});
   if(m.phase==='count'&&(was!=='count'||wasRound!==m.round)){A.phase='count';A.t=m.t;clearRound();resetMe();if(typeof solidsReset==='function')solidsReset();banner(respawnMode()?MODES[A.mode].n:`Round ${m.round}`)}
   else if(m.phase==='fight'&&was!=='fight'){A.phase='fight';banner('Fight!')}
   else if(m.phase==='end'&&was!=='end'){A.phase='end';banner(m.win<0?'Nobody is left standing':`${TEAMS[m.win].n} wins the round`)}
   else if(m.phase==='over'&&was!=='over'){A.phase='over';matchOver()}
 }
 function matchOver(){
+  if(A.mode==='flag'){const kills=A.kills.me||0,w=A.elimWin>=0?A.elimWin:A.score[0]===A.score[1]?-1:A.score[0]>A.score[1]?0:1;st.state='won';paused=!level.online;
+    const why=A.elimWin>=0?`${TEAMS[w].n} captured the flag and knocked out every wizard left on ${TEAMS[1-w].n}.`:w<0?'Time ran out with the flags even.':`Time ran out. ${TEAMS[w].n} captured more flags.`;
+    showOv(w<0?'A draw':w===st.p.team?'Victory!':'Defeat',`${why} You knocked out ${kills} wizard${kills===1?'':'s'}.`,level.online?'Back to the party':'Play again');return}
   const w=A.score[0]>A.score[1]?0:1,mine=w===st.p.team,kills=A.kills.me||0;
   st.state='won';paused=!level.online;
   const unit=A.mode==='elim'?'rounds':A.mode==='clash'?'knockouts':A.mode==='circle'?'points':'captures',tie=A.score[0]===A.score[1];
   showOv(tie?'A draw':mine?'Victory!':'Defeat',`${tie?'Both teams':TEAMS[w].n} ${tie?'ended on':'won with'} ${Math.max(...A.score)} ${unit}${tie?'':' to '+Math.min(...A.score)}. You knocked out ${kills} wizard${kills===1?'':'s'}.`,level.online?'Back to the party':'Play again');
 }
 function playerDown(src){
-  const p=st.p;if(p.dead)return;p.dead=true;p.hp=0;p.shield=0;p.backT=RESPAWN;banner(respawnMode()?'You fell. You come back in a few seconds.':'You fell. Watch your team.');FX.burst(p.x,groundY(p.x,p.z)+1,p.z,0xc3a6ff,30);
+  const p=st.p;if(p.dead)return;p.dead=true;p.hp=0;p.shield=0;p.backT=RESPAWN;banner(respawnMode()&&canComeBack(p.team)?'You fell. You come back in a few seconds.':respawnMode()?'You fell, and your flag is gone, so you stay down. Watch your team.':'You fell. Watch your team.');FX.burst(p.x,groundY(p.x,p.z)+1,p.z,0xc3a6ff,30);
   const by=src&&src.id?src.id:p.lastHitBy&&p.lastHitBy.id;feed(by,'me');if(typeof netNow==='function')netNow();
 }
 function actorDown(a,by){if(a.dead)return;a.dead=true;a.hp=0;feed(by&&by.id?by.id:by,a.id);if(a.morphMesh){scene.remove(a.morphMesh);a.morphMesh=null}if(a.bubbleMesh){scene.remove(a.bubbleMesh);a.bubbleMesh=null}}
@@ -99,6 +115,14 @@ function feed(by,victim,fromNet){if(!A)return;if(!fromNet&&typeof NET!=='undefin
 function botGoal(m){
   if(!A||A.phase!=='fight')return null;const L=level.map;
   if(A.mode==='circle'){const c=L.circle||{x:0,z:0,r:6};return Math.hypot(m.x-c.x,m.z-c.z)>c.r*.6?{x:c.x+Math.cos(m.strafe)*2,z:c.z+Math.sin(m.strafe)*2}:null}
+  if(A.mode==='flag'){const mine=A.relics[m.team],theirs=A.relics[1-m.team];m.carry=theirs.carrier===m.id;
+    if(m.carry)return{x:mine.hx,z:mine.hz};
+    if(!mine.home&&!mine.carrier&&!mine.taken)return{x:mine.x,z:mine.z};
+    if(mine.carrier){const c=fighters().find(f=>f.id===mine.carrier);if(c)return{x:c.x,z:c.z}}
+    const role=(parseInt(String(m.id).replace(/\D/g,''))||0)%2;
+    if(theirs.taken)return null;
+    if(role===1&&mine.home)return Math.hypot(m.x-mine.hx,m.z-mine.hz)>8?{x:mine.hx,z:mine.hz}:null;
+    if(theirs.carrier)return{x:mine.hx,z:mine.hz};return{x:theirs.x,z:theirs.z}}
   if(A.mode==='relic'){const mine=A.relics[m.team],theirs=A.relics[1-m.team];m.carry=theirs.carrier===m.id;
     if(m.carry)return{x:mine.hx,z:mine.hz};
     if(!mine.home&&!mine.carrier)return{x:mine.x,z:mine.z};
@@ -163,12 +187,14 @@ let specAng=0;
 function spectateCam(dt){if(!arenaOn())return false;specAng+=dt*.3;const mate=st.allies.find(a=>a.hp>0&&!a.dead);const c=mate||{x:0,z:0};const R=mate?7:26,h=mate?4:16,gy=groundY(c.x,c.z);
   camera.position.set(c.x+Math.cos(specAng)*R,gy+h,c.z+Math.sin(specAng)*R);camTo.set(c.x,gy+1.4,c.z);camera.lookAt(camTo);return true}
 // ---------- the score along the top ----------
+function flagLine(){const t=st.p.team,o=1-t,mine=A.lost[t]?'your flag is captured, no coming back':A.relics[t].carrier?'your flag is being carried off':'your flag is safe',theirs=A.lost[o]?`${TEAMS[o].n} can’t come back: ${aliveTeam(o)} left`:'';
+  return ` · ${mine}${theirs?' · '+theirs:''}`}
 function arenaHud(){
   if(!arenaOn())return false;const s=A.score;
   if(A.mode==='explore'){$('wavet').textContent=`Exploring ${level.name} · G to ${st.p.fly?'stop flying':'fly'}${st.p.fly?' · Space up, C down':''} · P for the menu`;return true}
   const md=A.mode,goal=md==='elim'?ROUND_WIN:md==='clash'?CLASH_WIN:md==='circle'?CIRCLE_WIN:RELIC_WIN,mid=md==='elim'?`Round ${Math.max(1,A.round)}`:MODES[md].n;
   const back=respawnMode()&&st.p.dead&&st.p.backT>0?` · back in ${Math.ceil(st.p.backT)}`:'',clock=respawnMode()&&A.phase==='fight'?` · ${Math.floor(Math.max(0,A.tLeft)/60)}:${String(Math.floor(Math.max(0,A.tLeft)%60)).padStart(2,'0')}`:'';
-  $('wavet').innerHTML=`<span style="color:${TEAMS[0].c}">${TEAMS[0].n} ${s[0]}</span> · ${esc(mid)} · <span style="color:${TEAMS[1].c}">${s[1]} ${TEAMS[1].n}</span>`+(A.phase==='count'?` · ${Math.max(1,Math.ceil(A.t))}`:'')+` · first to ${goal}`+clock+back;
+  $('wavet').innerHTML=`<span style="color:${TEAMS[0].c}">${TEAMS[0].n} ${s[0]}</span> · ${esc(mid)} · <span style="color:${TEAMS[1].c}">${s[1]} ${TEAMS[1].n}</span>`+(A.phase==='count'?` · ${Math.max(1,Math.ceil(A.t))}`:'')+(md==='flag'?flagLine():` · first to ${goal}`)+clock+back;
   const f=$('feed');if(f){A.feed.forEach(x=>x.life-=1/60);A.feed=A.feed.filter(x=>x.life>0);f.innerHTML=A.feed.map(x=>`<div>${esc(x.t)}</div>`).join('')}
   return true;
 }
