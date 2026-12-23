@@ -10,6 +10,7 @@
   setInterval(()=>{try{
     if(!st||!level||demo)return;const p=st.p;
     if(Date.now()-lastLog>3000){lastLog=Date.now();dbg(`[${level.kind}] ${A?`R${A.round} ${A.phase} ${A.score.join('-')} `:''}hp ${Math.round(p.hp)} mana ${Math.round(p.mana)} foes ${st.mons.filter(m=>m.hp>0).length} mates ${st.allies.filter(a=>a.hp>0).length} objs ${st.objs.length} shots ${st.shots.length} orbs ${st.orbs.length} pets ${st.pets.length} portals ${st.portals.length} threads ${st.threads.length}${p.dead?' DEAD':''}${p.morphT>0?' FROG':''}`)}
+    if(typeof VC!=='undefined'&&VC.on&&Date.now()-(window._vlog||0)>4000){window._vlog=Date.now();dbg('voice '+(Object.values(VC.peers).map(P=>P.id.slice(0,4)+' sig '+P.pc.signalingState+' ice '+P.pc.iceConnectionState+' gath '+P.pc.iceGatheringState+' conn '+P.pc.connectionState+' rx '+(P.audio?'yes':'no')).join('; ')||'no peers'))}
     if(st.state!=='play'||paused||p.dead)return;
     const t=st.mons.filter(m=>m.hp>0).sort((a,b)=>dist(p,a)-dist(p,b))[0];if(!t){pad.x=pad.y=0;return}
     yaw=ang(p,t);pitch=-Math.atan2(1.4,Math.max(2,dist(p,t)));
