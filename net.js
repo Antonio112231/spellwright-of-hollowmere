@@ -25,8 +25,10 @@ function renderOnline(){
   if(!NET.token){el.innerHTML=`<p class="help">Make an account to add friends, form a party and battle together. Pick any wizard name; you don't need an email.</p>
    <div class="oform"><label>Wizard name<input id="oname" maxlength="16" autocomplete="username" placeholder="3 to 16 letters or numbers"></label>
    <label>Password<input id="opass" type="password" maxlength="72" autocomplete="current-password" placeholder="at least 6 characters"></label>
-   <div class="acts2"><button class="sb p" id="ologin">Sign in</button><button class="sb" id="osignup">Create account</button></div><p id="omsg"></p></div>`;
+   <div class="acts2"><button class="sb p" id="ologin">Sign in</button><button class="sb" id="osignup">Create account</button></div>
+   <p class="help">Just trying it with a friend? <button class="sb" id="oguest">Play as a guest</button> You get a name like Guest_4F2A1. A guest account lives only in this browser.</p><p id="omsg"></p></div>`;
     const go=up=>act$(async()=>{const n=$('oname').value.trim(),pw=$('opass').value;const r=await rpc(up?'sw_signup':'sw_login',{p_name:n,p_pass:pw});NET.token=r.token;NET.me={id:r.id,name:r.name};saveAccount();onlineMsg('');await poll();});
+    $('oguest').onclick=()=>act$(async()=>{const r=await rpc('sw_guest',{});NET.token=r.token;NET.me={id:r.id,name:r.name};saveAccount();onlineMsg('');await poll()});
     $('ologin').onclick=()=>go(false);$('osignup').onclick=()=>go(true);$('opass').onkeydown=e=>{if(e.key==='Enter')go(false)};return}
   const S=NET.state||{friends:[],incoming:[],outgoing:[],invites:[],party:null};const P=S.party,lead=P&&P.leader===NET.me.id;
   const fr=S.friends.map(f=>`<div class="frow"><i class="dot${f.online?' on':''}"></i><b>${esc(f.name)}</b><span class="tag">${f.online?esc(f.activity||'online'):'offline'}</span>
