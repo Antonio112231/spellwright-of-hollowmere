@@ -3,10 +3,14 @@
   if(!/[?&]autotest/.test(location.search))return;
   const NINE=['Boulder sling','Stone wall burst','Storm bubble','Portal loop','Hanging boulder','Mirror veil','Frog curse','Arrow ward','Seeking swords'];
   setTimeout(()=>{for(const n of NINE)if(!spells.some(s=>s.name===n)){const s=norm(clone(PRESETS[n]));s.key='';spells.push(s)}renderSlots();dbg('autotest: '+spells.length+' spells')},500);
+  addEventListener('error',e=>dbg('page error '+e.message));
   let k=0,lastLog=0,strafe=1,sT=0,cast=0;
   setInterval(()=>{try{
     if(!st||!level||demo)return;const p=st.p;
     if(Date.now()-lastLog>3000){lastLog=Date.now();dbg(`[${level.kind}] ${A?`R${A.round} ${A.phase} ${A.score.join('-')} `:''}hp ${Math.round(p.hp)} mana ${Math.round(p.mana)} foes ${st.mons.filter(m=>m.hp>0).length} mates ${st.allies.filter(a=>a.hp>0).length} objs ${st.objs.length} shots ${st.shots.length} orbs ${st.orbs.length} pets ${st.pets.length} portals ${st.portals.length} threads ${st.threads.length}${p.dead?' DEAD':''}${p.morphT>0?' FROG':''}`)}
+    if(/[?&]autovoice/.test(location.search)&&typeof VC!=='undefined'&&!VC.on&&!window._vjoined&&vcLive()){window._vjoined=1;voiceStart()}
+    if(/[?&]autovoice=t1/.test(location.search)&&typeof VC!=='undefined'&&VC.on&&VC.ch!=='t1'&&!window._vch&&Date.now()-(window._vlog||0)>2000&&window._vlog){window._vch=1;voiceChannel('t1')}
+    if(typeof VC!=='undefined'&&VC.on&&Date.now()-(window._vlog||0)>4000){window._vlog=Date.now();dbg('voice '+(Object.values(VC.peers).map(P=>P.id.slice(0,4)+' sig '+P.pc.signalingState+' ice '+P.pc.iceConnectionState+' gath '+P.pc.iceGatheringState+' conn '+P.pc.connectionState+' rx '+(P.audio?'yes':'no')+' cand local '+((P.pc.localDescription&&P.pc.localDescription.sdp.match(/a=candidate/g))||[]).length+' remote '+((P.pc.remoteDescription&&P.pc.remoteDescription.sdp.match(/a=candidate/g))||[]).length).join('; ')||'no peers'))}
     if(st.state!=='play'||paused||p.dead)return;
     const t=st.mons.filter(m=>m.hp>0).sort((a,b)=>dist(p,a)-dist(p,b))[0];if(!t){pad.x=pad.y=0;return}
     yaw=ang(p,t);pitch=-Math.atan2(1.4,Math.max(2,dist(p,t)));

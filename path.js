@@ -5,8 +5,8 @@ const PATH_AFTER={on:'Keep flying the same way',stop:'Burst where the path ends'
 const PATH_PRESETS={
  'Straight':{p1:[.33,0,0],p2:[.66,0,0],end:[0,0],wob:0},
  'High arc':{p1:[.25,0,.45],p2:[.75,0,.45],end:[0,0],wob:0},
- 'Curve left':{p1:[.3,.35,0],p2:[.7,.35,0],end:[0,0],wob:0},
- 'Curve right':{p1:[.3,-.35,0],p2:[.7,-.35,0],end:[0,0],wob:0},
+ 'Curve left':{p1:[.3,-.35,0],p2:[.7,-.35,0],end:[0,0],wob:0},
+ 'Curve right':{p1:[.3,.35,0],p2:[.7,.35,0],end:[0,0],wob:0},
  'Loop around':{p1:[1.1,.9,.1],p2:[1.4,-.7,.1],end:[0,0],wob:0},
  'Corkscrew':{p1:[.33,0,0],p2:[.66,0,0],end:[0,0],wob:.06,turns:4},
  'Drop from above':{p1:[.2,0,.9],p2:[1,0,.9],end:[0,0],wob:0},
@@ -21,7 +21,7 @@ function sanitizePath(x){
 }
 // mana for a custom path: a little for any path, more for spirals and very quick ones
 function pathCost(pa){if(!pa||!pa.on)return 0;const bend=Math.hypot(pa.p1[1],pa.p1[2])+Math.hypot(pa.p2[1],pa.p2[2]);return Math.round((2+bend*1.5+pa.wob*30+(pa.time<.5?2:0))*2)/2}
-// where the path is at time t (0 to 1), in the path's own frame: [forward, left, up], all as parts of the distance
+// where the path is at time t (0 to 1), in the path's own frame: [forward, right, up], all as parts of the distance
 function pathPoint(pa,t){
   const q=1-t,b0=q*q*q,b1=3*q*q*t,b2=3*q*t*t,b3=t*t*t,e=[1,pa.end[0],pa.end[1]];
   const out=[0,1,2].map(i=>b1*pa.p1[i]+b2*pa.p2[i]+b3*e[i]);
@@ -92,53 +92,92 @@ $('ppresets').innerHTML=Object.keys(PATH_PRESETS).map(k=>`<button class="mini" d
 $('ppresets').addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(!b)return;const pa=curPath(),pr=PATH_PRESETS[b.dataset.pp];Object.assign(pa,JSON.parse(JSON.stringify(pr)));if(pr.turns===undefined)pa.turns=3;pa.on=true;pathChanged()});
 $('tabpath').onclick=()=>{if(typeof showWorkshop==='function'&&wshowing)showWorkshop(false);showPath(true)};
 {const ts=$('tabspells').onclick,tw=$('tabwork').onclick;$('tabspells').onclick=()=>{if(pathOn)showPath(false);ts()};$('tabwork').onclick=()=>{if(pathOn)showPath(false);tw()}}
-// two views of the path, 20 m to the target: from above (left and right) and from the side (up and down)
-const PV={D:20};
-// the view zooms out to fit the whole path and its handles; while a handle is dragged it holds still
-function pvMap(cv,view){
-  if(pathDrag&&pathDrag.cv===cv&&pathDrag.M)return pathDrag.M;
-  const w=cv.clientWidth,h=cv.clientHeight,pa=curPath(),ax=view==='top'?1:2;
-  let fx0=-.08,fx1=1.12,vy0=view==='top'?-.2:0,vy1=.2;
-  const add=(f,v)=>{fx0=Math.min(fx0,f);fx1=Math.max(fx1,f);vy0=Math.min(vy0,v);vy1=Math.max(vy1,v)};
-  add(pa.p1[0],pa.p1[ax]);add(pa.p2[0],pa.p2[ax]);add(1,pa.end[ax-1]);for(let i=0;i<=40;i++){const q=pathPoint(pa,i/40);add(q[0],q[ax])}
-  const L=60,R=30,T=34,B=view==='top'?34:56,k=Math.min((w-L-R)/(fx1-fx0),(h-T-B)/Math.max(.25,vy1-vy0));
-  const x0=L-fx0*k+((w-L-R)-(fx1-fx0)*k)/2,ymid=view==='top'?T+vy1*k+((h-T-B)-(vy1-vy0)*k)/2:h-B+vy0*k;
-  return{w,h,toX:f=>x0+f*k,toY:v=>ymid-v*k,fromX:X=>(X-x0)/k,fromY:Y=>(ymid-Y)/k,k,x0,ymid}}
-function drawPaths(){for(const v of['top','side'])drawPathView($(v==='top'?'ptop':'pside'),v)}
-function drawPathView(cv,view){
-  if(!cv)return;const r=Math.min(2,devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;if(cv.width!==W*r||cv.height!==H*r){cv.width=W*r;cv.height=H*r}
-  const x=cv.getContext('2d');if(!x)return;x.setTransform(r,0,0,r,0,0);const M=pvMap(cv,view),pa=curPath(),ax=view==='top'?1:2;
-  x.fillStyle='#10141c';x.fillRect(0,0,W,H);
-  x.strokeStyle='#ffffff10';x.lineWidth=1;for(let m=-40;m<=60;m+=2){const X=M.toX(m/20);x.beginPath();x.moveTo(X,0);x.lineTo(X,H);x.stroke();const Y=M.toY(m/20);x.beginPath();x.moveTo(0,Y);x.lineTo(W,Y);x.stroke()}
-  if(view==='side'){x.fillStyle='#2a3a24';x.fillRect(0,M.ymid+18,W,H);x.fillStyle='#ffffff60';x.font='11px sans-serif';x.fillText('ground',8,M.ymid+32)}
-  // straight line, then the path
-  x.setLineDash([5,5]);x.strokeStyle='#ffffff40';x.beginPath();x.moveTo(M.toX(0),M.toY(0));x.lineTo(M.toX(1),M.toY(0));x.stroke();x.setLineDash([]);
-  const P=t=>{const q=pathPoint(pa,t);return[M.toX(q[0]),M.toY(q[ax])]};
-  x.strokeStyle=pa.on?'#f0c97a':'#8a8a8a';x.lineWidth=3;x.beginPath();for(let i=0;i<=80;i++){const [X,Y]=P(i/80);i?x.lineTo(X,Y):x.moveTo(X,Y)}x.stroke();
-  // handles
-  const e=[1,pa.end[0],pa.end[1]],hs=[[pa.p1,'1'],[pa.p2,'2']];
-  x.strokeStyle='#ffffff50';x.lineWidth=1;x.beginPath();x.moveTo(M.toX(0),M.toY(0));x.lineTo(M.toX(pa.p1[0]),M.toY(pa.p1[ax]));x.moveTo(M.toX(1),M.toY(e[ax]));x.lineTo(M.toX(pa.p2[0]),M.toY(pa.p2[ax]));x.stroke();
-  // you and the target
-  const ux=M.toX(0),uy=M.toY(0);x.fillStyle='#3b5bd9';x.beginPath();x.arc(ux,uy,10,0,6.283);x.fill();x.fillStyle='#24307a';x.beginPath();x.moveTo(ux-8,uy-6);x.lineTo(ux+8,uy-6);x.lineTo(ux,uy-24);x.fill();
-  x.fillStyle='#fff';x.font='bold 12px sans-serif';x.fillText('You',ux-12,uy+26);
-  const tx=M.toX(1),ty=M.toY(0);x.strokeStyle='#ff6b6b';x.lineWidth=3;x.beginPath();x.arc(tx,ty,13,0,6.283);x.stroke();x.beginPath();x.arc(tx,ty,5,0,6.283);x.stroke();x.fillStyle='#ff9d9d';x.fillText('Target',tx-18,ty+30);
-  for(const [q,l] of hs){const X=M.toX(q[0]),Y=M.toY(q[ax]);x.fillStyle='#8fe3ff';x.beginPath();x.arc(X,Y,8,0,6.283);x.fill();x.fillStyle='#0b1020';x.font='bold 10px sans-serif';x.fillText(l,X-3,Y+4)}
-  {const X=M.toX(1),Y=M.toY(e[ax]);x.fillStyle=Math.abs(e[ax])<1e-3?'#7dffb0':'#ffd23f';x.beginPath();x.moveTo(X,Y-10);x.lineTo(X+10,Y);x.lineTo(X,Y+10);x.lineTo(X-10,Y);x.closePath();x.fill()}
-  // the spell flying along, as a preview
-  if(pa.on||true){const t=(pathAnimT%(pa.time+.6))/pa.time;if(t<=1){const [X,Y]=P(t);x.fillStyle='#ffb030';x.shadowColor='#ff7a1a';x.shadowBlur=14;x.beginPath();x.arc(X,Y,6,0,6.283);x.fill();x.shadowBlur=0}}
-  x.fillStyle='#ffffffa0';x.font='12px sans-serif';x.fillText(view==='top'?'Seen from above (left is up)':'Seen from the side',10,18);
-  const mt=v=>Math.round(v*PV.D*10)/10;if(view==='top'&&Math.abs(pa.end[0])>1e-3)x.fillText(`Ends ${mt(Math.abs(pa.end[0]))} m to the ${pa.end[0]>0?'left':'right'} of the target`,10,H-10);
-  if(view==='side'&&Math.abs(pa.end[1])>1e-3)x.fillText(`Ends ${mt(Math.abs(pa.end[1]))} m ${pa.end[1]>0?'above':'below'} the target`,10,H-10);
-}
-function pathLoop(t){if(!pathOn||!bookOpen)return;pathAnimT=t/1000;drawPaths();requestAnimationFrame(pathLoop)}
-for(const id of['ptop','pside']){const cv=$(id),view=id==='ptop'?'top':'side',ax=view==='top'?1:2;
-  cv.addEventListener('pointerdown',e=>{const M=pvMap(cv,view),pa=curPath(),r=cv.getBoundingClientRect(),X=e.clientX-r.left,Y=e.clientY-r.top;
-    const cands=[['p1',pa.p1[0],pa.p1[ax]],['p2',pa.p2[0],pa.p2[ax]],['end',1,pa.end[ax-1]]];let best=null,bd=18;
-    for(const [k,f,v] of cands){const d=Math.hypot(M.toX(f)-X,M.toY(v)-Y);if(d<bd){bd=d;best=k}}
-    if(best){pathDrag={k:best,cv,view,ax,M};cv.setPointerCapture?.(e.pointerId);e.preventDefault()}});
-  cv.addEventListener('pointermove',e=>{if(!pathDrag||pathDrag.cv!==cv)return;const M=pvMap(cv,view),pa=curPath(),r=cv.getBoundingClientRect();
-    let f=Math.max(-.5,Math.min(2,M.fromX(e.clientX-r.left))),v=Math.max(-1.2,Math.min(1.4,M.fromY(e.clientY-r.top)));
-    if(pathDrag.k==='end'){if(pa.snap&&Math.abs(v)<.07)v=0;pa.end[ax-1]=Math.max(-1,Math.min(1,v))}else{const q=pa[pathDrag.k];q[0]=f;q[ax]=v}
-    if(!pa.on)pa.on=true;drawPaths()});
-  const up=()=>{if(pathDrag){pathDrag=null;pathChanged()}};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up)}
-addEventListener('resize',()=>{if(pathOn)drawPaths()});
+// one 3D stage for the path, 20 m from you to the target: you, the target, the spell and three handles to drag
+const PV={D:20,HAND:1.3};
+let P3=null,p3Fail=false;
+// path frame [forward, right, up] (parts of the distance) to the stage's world, where you stand at the origin facing -Z
+// the side number is to your right when it is above zero, the same way the game flies it
+const pvW=(f,l,u)=>new THREE.Vector3(l*PV.D,PV.HAND+u*PV.D,-f*PV.D);
+function p3Init(){
+  if(P3||p3Fail||!globalThis.THREE)return P3;const cv=$('p3d');if(!cv)return null;
+  try{const T=THREE,r=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true});r.setPixelRatio(Math.min(2,devicePixelRatio||1));
+    const sc=new T.Scene();sc.background=new T.Color(0x10141c);sc.fog=new T.Fog(0x10141c,60,120);
+    const cam=new T.PerspectiveCamera(50,1,.1,300);
+    sc.add(new T.HemisphereLight(0xdfe8ff,0x303a28,1));const sun=new T.DirectionalLight(0xffffff,.8);sun.position.set(10,25,12);sc.add(sun);
+    const ground=new T.Mesh(new T.PlaneGeometry(90,90),new T.MeshStandardMaterial({color:0x2a3a24,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.z=-10;sc.add(ground);
+    const grid=new T.GridHelper(60,30,0x5f7a52,0x3c4c36);grid.position.set(0,.01,-10);sc.add(grid);
+    // the straight line from your hand to the target, for comparison
+    const sl=new T.Line(new T.BufferGeometry().setFromPoints([pvW(0,0,0),pvW(1,0,0)]),new T.LineDashedMaterial({color:0xffffff,dashSize:.6,gapSize:.5,transparent:true,opacity:.35}));sl.computeLineDistances();sc.add(sl);
+    // you: a small wizard
+    const me=new T.Group(),robe=new T.MeshStandardMaterial({color:0x3b5bd9,roughness:.8});
+    const body=new T.Mesh(new T.ConeGeometry(.55,1.5,16),robe);body.position.y=.75;me.add(body);
+    const head=new T.Mesh(new T.SphereGeometry(.28,16,12),new T.MeshStandardMaterial({color:0xf0cfae}));head.position.y=1.7;me.add(head);
+    const hat=new T.Mesh(new T.ConeGeometry(.36,.9,16),new T.MeshStandardMaterial({color:0x24307a}));hat.position.y=2.25;me.add(hat);sc.add(me);
+    // the target: a practice dummy with a ring
+    const tg=new T.Group(),tm=new T.MeshStandardMaterial({color:0xb8875a,roughness:.9});
+    const post=new T.Mesh(new T.CylinderGeometry(.12,.12,1.6,10),tm);post.position.y=.8;tg.add(post);
+    const sack=new T.Mesh(new T.SphereGeometry(.45,14,10),tm);sack.scale.y=1.5;sack.position.y=1.55;tg.add(sack);
+    const ring=new T.Mesh(new T.TorusGeometry(.75,.06,8,40),new T.MeshBasicMaterial({color:0xff6b6b}));ring.position.y=PV.HAND;tg.add(ring);
+    tg.position.copy(pvW(1,0,0)).setY(0);sc.add(tg);
+    // the path, its shadow on the ground, the handles and their guide lines
+    const pathLine=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({color:0xf0c97a}));sc.add(pathLine);
+    const shadow=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:0x000000,transparent:true,opacity:.35}));sc.add(shadow);
+    const guides=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.45}));sc.add(guides);
+    const stems=new T.LineSegments(new T.BufferGeometry(),new T.LineDashedMaterial({color:0x8fe3ff,dashSize:.3,gapSize:.25,transparent:true,opacity:.5}));sc.add(stems);
+    const mk=(geo,col)=>{const m=new T.Mesh(geo,new T.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.35,roughness:.4}));sc.add(m);return m};
+    const h1=mk(new T.SphereGeometry(.55,20,14),0x8fe3ff),h2=mk(new T.SphereGeometry(.55,20,14),0x8fe3ff),he=mk(new T.OctahedronGeometry(.65,0),0x7dffb0);
+    h1.userData.k='p1';h2.userData.k='p2';he.userData.k='end';
+    const ball=new T.Mesh(new T.SphereGeometry(.4,16,12),new T.MeshBasicMaterial({color:0xffb030}));sc.add(ball);const glow=new T.PointLight(0xff7a1a,1.4,8);ball.add(glow);
+    const lab=(t)=>{const el=document.createElement('div');el.className='p3lab';el.textContent=t;$('pmid').appendChild(el);return el};
+    P3={r,sc,cam,cv,pathLine,shadow,guides,stems,h:[h1,h2,he],ball,tg,yaw:.75,pitch:.42,dist:34,look:new T.Vector3(0,1.5,-10),drag:null,hover:null,ray:new T.Raycaster(),
+      labs:{p1:lab('1'),p2:lab('2'),end:lab('End'),you:lab('You'),tg:lab('Target')},dirty:true};
+    cv.addEventListener('pointerdown',p3Down);cv.addEventListener('pointermove',p3Move);cv.addEventListener('pointerup',p3Up);cv.addEventListener('pointercancel',p3Up);
+    cv.addEventListener('wheel',e=>{e.preventDefault();P3.dist=Math.max(12,Math.min(70,P3.dist*(e.deltaY>0?1.1:.9)))},{passive:false});
+    cv.addEventListener('contextmenu',e=>e.preventDefault());
+  }catch(e){console.warn(e);P3=null;p3Fail=true}
+  return P3}
+function p3View(v){if(!P3)return;const V={behind:[0,.32,30],above:[0,1.45,38],side:[Math.PI/2,.18,34],angle:[.75,.42,34]}[v];if(!V)return;[P3.yaw,P3.pitch,P3.dist]=V;P3.look.set(0,1.5,-10)}
+function p3Pick(e){const r=P3.cv.getBoundingClientRect(),m=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);P3.ray.setFromCamera(m,P3.cam);return P3.ray}
+function p3Down(e){if(!P3)return;const ray=p3Pick(e),hit=e.button===0?ray.intersectObjects(P3.h,false)[0]:null;P3.cv.setPointerCapture?.(e.pointerId);e.preventDefault();
+  if(hit){// drag the handle across a flat sheet that faces you, through where the handle is now
+    const n=new THREE.Vector3();P3.cam.getWorldDirection(n);if(e.shiftKey){n.y=0;n.normalize()}P3.drag={k:hit.object.userData.k,plane:new THREE.Plane().setFromNormalAndCoplanarPoint(n.negate(),hit.object.position.clone()),up:!!e.shiftKey};P3.cv.style.cursor='grabbing'}
+  else P3.drag={orbit:true,x:e.clientX,y:e.clientY,pan:e.button===2}}
+function p3Move(e){if(!P3)return;const d=P3.drag;
+  if(!d){const hit=p3Pick(e).intersectObjects(P3.h,false)[0];P3.cv.style.cursor=hit?'grab':'move';return}
+  if(d.orbit){const dx=e.clientX-d.x,dy=e.clientY-d.y;d.x=e.clientX;d.y=e.clientY;
+    if(d.pan){const s=P3.dist*.0016;P3.look.x-=Math.cos(P3.yaw)*dx*s;P3.look.z+=Math.sin(P3.yaw)*dx*s;P3.look.y=Math.max(0,Math.min(20,P3.look.y+dy*s))}
+    else{P3.yaw-=dx*.008;P3.pitch=Math.max(.05,Math.min(1.5,P3.pitch+dy*.006))}return}
+  const pt=new THREE.Vector3();if(!p3Pick(e).ray.intersectPlane(d.plane,pt))return;const pa=curPath();
+  let f=-pt.z/PV.D,l=pt.x/PV.D,u=(pt.y-PV.HAND)/PV.D;
+  f=Math.max(-.5,Math.min(2,f));l=Math.max(-1.5,Math.min(1.5,l));u=Math.max(-PV.HAND/PV.D,Math.min(1.4,u));
+  if(d.k==='end'){let el=Math.max(-1,Math.min(1,l)),eu=Math.max(-1,Math.min(1,u));if(pa.snap&&Math.hypot(el,eu)<.08){el=0;eu=0}pa.end[0]=el;pa.end[1]=eu}
+  else{const q=pa[d.k];if(d.up){q[2]=u}else{q[0]=f;q[1]=l;q[2]=u}}
+  if(!pa.on)pa.on=true;P3.dirty=true}
+function p3Up(){if(!P3)return;if(P3.drag&&P3.drag.k){P3.drag=null;pathChanged()}else P3.drag=null;P3.cv.style.cursor=''}
+function drawPaths(){if(P3)P3.dirty=true;$('pends').textContent=pathEndText()}
+function pathEndText(){const pa=curPath(),mt=v=>Math.round(Math.abs(v)*PV.D*10)/10,L=[];
+  const side=Math.abs(pa.end[0])>1e-3?`${mt(pa.end[0])} m to the ${pa.end[0]>0?'right':'left'} of the target`:'',up=Math.abs(pa.end[1])>1e-3?`${mt(pa.end[1])} m ${pa.end[1]>0?'above':'below'}`:'';
+  return side&&up?`The path ends ${side}, and ${up} it.`:side?`The path ends ${side}.`:up?`The path ends ${up} the target.`:'The path ends right on the target.'}
+function p3Rebuild(){const T=THREE,pa=curPath(),pts=[],sh=[];
+  for(let i=0;i<=90;i++){const q=pathPoint(pa,i/90),v=pvW(q[0],q[1],q[2]);pts.push(v);sh.push(new T.Vector3(v.x,.03,v.z))}
+  P3.pathLine.geometry.dispose();P3.pathLine.geometry=new T.TubeGeometry(new T.CatmullRomCurve3(pts),120,.14,8,false);P3.pathLine.material.color.setHex(pa.on?0xf0c97a:0x8a8a8a);
+  P3.shadow.geometry.dispose();P3.shadow.geometry=new T.BufferGeometry().setFromPoints(sh);
+  const a=pvW(0,0,0),b=pvW(...pa.p1),c=pvW(...pa.p2),e=pvW(1,pa.end[0],pa.end[1]);
+  P3.h[0].position.copy(b);P3.h[1].position.copy(c);P3.h[2].position.copy(e);
+  P3.h[2].material.color.setHex(Math.hypot(pa.end[0],pa.end[1])<1e-3?0x7dffb0:0xffd23f);P3.h[2].material.emissive.copy(P3.h[2].material.color);
+  P3.guides.geometry.dispose();P3.guides.geometry=new T.BufferGeometry().setFromPoints([a,b,e,c]);
+  // dashed stems down to the ground show how high each handle is
+  P3.stems.geometry.dispose();P3.stems.geometry=new T.BufferGeometry().setFromPoints([b,new T.Vector3(b.x,0,b.z),c,new T.Vector3(c.x,0,c.z),e,new T.Vector3(e.x,0,e.z)]);P3.stems.computeLineDistances();
+  P3.dirty=false}
+function p3Label(el,v){const r=P3.cv.getBoundingClientRect(),m=$('pmid').getBoundingClientRect(),p=v.clone().project(P3.cam);
+  if(p.z>1){el.style.display='none';return}el.style.display='';el.style.left=(r.left-m.left+(p.x+1)/2*r.width)+'px';el.style.top=(r.top-m.top+(1-p.y)/2*r.height)+'px'}
+function pathLoop(t){if(!pathOn||!bookOpen)return;requestAnimationFrame(pathLoop);if(!p3Init())return;pathAnimT=t/1000;
+  const cv=P3.cv,w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;const pr=P3.r.getPixelRatio();if(cv.width!==Math.round(w*pr)||cv.height!==Math.round(h*pr)){P3.r.setSize(w,h,false);P3.cam.aspect=w/h;P3.cam.updateProjectionMatrix()}
+  if(P3.dirty)p3Rebuild();const pa=curPath();
+  P3.cam.position.set(P3.look.x+Math.sin(P3.yaw)*Math.cos(P3.pitch)*P3.dist,P3.look.y+Math.sin(P3.pitch)*P3.dist,P3.look.z+Math.cos(P3.yaw)*Math.cos(P3.pitch)*P3.dist);P3.cam.lookAt(P3.look);
+  const k=(pathAnimT%(pa.time+.6))/pa.time;P3.ball.visible=k<=1;if(k<=1){const q=pathPoint(pa,k);P3.ball.position.copy(pvW(q[0],q[1],q[2]))}
+  for(const m of P3.h)m.rotation.y+=.02;
+  P3.r.render(P3.sc,P3.cam);
+  p3Label(P3.labs.p1,P3.h[0].position.clone().setY(P3.h[0].position.y+1));p3Label(P3.labs.p2,P3.h[1].position.clone().setY(P3.h[1].position.y+1));p3Label(P3.labs.end,P3.h[2].position.clone().setY(P3.h[2].position.y+1.1));
+  p3Label(P3.labs.you,new THREE.Vector3(0,3,0));p3Label(P3.labs.tg,P3.tg.position.clone().setY(2.6))}
+$('pviews').addEventListener('click',e=>{const b=e.target.closest('[data-pv]');if(b)p3View(b.dataset.pv)});

@@ -14,10 +14,12 @@ const STAT={
 let designs=[];
 const clampN=(v,a,b,d)=>{v=+v;return isFinite(v)?Math.max(a,Math.min(b,v)):d};
 function partVolume(p){const v=p.w*p.h*p.d;return({sphere:.52,gem:.33,blob:.52,capsule:.7,cyl:.79,cone:.26,dome:.52,wedge:.5,spike:.12,leaf:.1,torus:.4,rbox:.9})[p.s]*v||v}
+// how big a part can be: buildings may be twice the size of creatures and projectiles
+const PART_LIM=k=>k==='structure'?{s:6,xz:4,y:8}:{s:3,xz:2,y:4};
 function designSize(d){
   let vol=0,top=0,rad=.3;
   for(const p of d.parts){vol+=partVolume(p);top=Math.max(top,p.y+p.h/2);rad=Math.max(rad,Math.hypot(p.x,p.z)+Math.max(p.w,p.d)/2)}
-  return{vol,top,rad:Math.min(rad,3)};
+  return{vol,top,rad:Math.min(rad,d.kind==='structure'?6:3)};
 }
 // cost of one design, with a breakdown
 function designCost(d){
@@ -36,7 +38,7 @@ function designCost(d){
     const sp=d.special==='wall'?1+z.rad*1.5:d.special==='spikes'?s.dmg*.9:d.special==='turret'?s.dmg*1.2+s.range*.25:d.special==='healer'?8:d.special==='chill'?5+s.range*.2:d.special==='beacon'?3:0;
     if(sp)L.push([S_SPECIAL[d.special],sp]);
   }
-  L.push([`Size (${d.parts.length} part${d.parts.length>1?'s':''})`,Math.min(8,z.vol*.6)]);
+  L.push([`Size (${d.parts.length} part${d.parts.length>1?'s':''})`,Math.min(d.kind==='structure'?20:8,z.vol*.6)]);
   const total=Math.max(1,Math.round(L.reduce((a,b)=>a+b[1],0)*2)/2);
   return{total,lines:L.map(l=>[l[0],Math.round(l[1]*10)/10])};
 }
@@ -46,8 +48,9 @@ function sanitizeDesign(x){
   const kind=x.kind==='structure'?'structure':x.kind==='projectile'?'projectile':'creature',S=STAT[kind],sp=kind==='creature'?C_SPECIAL:kind==='projectile'?P_SPECIAL:S_SPECIAL;
   const d={name:String(x.name||'My design').replace(/[<>"'&]/g,'').slice(0,24)||'My design',kind,special:Object.prototype.hasOwnProperty.call(sp,x.special)?x.special:'none',stats:{},parts:[]};
   for(const k in S)d.stats[k]=Math.round(clampN(x.stats&&x.stats[k],S[k][0],S[k][1],S[k][2]));
+  const LM=PART_LIM(kind);
   for(const p of(Array.isArray(x.parts)?x.parts:[]).slice(0,MAXPARTS)){if(!p||typeof p!=='object')continue;
-    d.parts.push({s:Object.prototype.hasOwnProperty.call(SHAPES,p.s)?p.s:'box',f:Object.prototype.hasOwnProperty.call(FINISH,p.f)?p.f:'plain',c:/^#[0-9a-f]{6}$/i.test(p.c)?p.c:'#8a8f99',w:clampN(p.w,.05,3,.5),h:clampN(p.h,.05,3,.5),d:clampN(p.d,.05,3,.5),x:clampN(p.x,-2,2,0),y:clampN(p.y,0,4,.5),z:clampN(p.z,-2,2,0),rx:Math.round(clampN(p.rx,-180,180,0)),ry:Math.round(clampN(p.ry,-180,180,0)),rz:Math.round(clampN(p.rz,-180,180,0))});
+    d.parts.push({s:Object.prototype.hasOwnProperty.call(SHAPES,p.s)?p.s:'box',f:Object.prototype.hasOwnProperty.call(FINISH,p.f)?p.f:'plain',c:/^#[0-9a-f]{6}$/i.test(p.c)?p.c:'#8a8f99',w:clampN(p.w,.05,LM.s,.5),h:clampN(p.h,.05,LM.s,.5),d:clampN(p.d,.05,LM.s,.5),x:clampN(p.x,-LM.xz,LM.xz,0),y:clampN(p.y,0,LM.y,.5),z:clampN(p.z,-LM.xz,LM.xz,0),rx:Math.round(clampN(p.rx,-180,180,0)),ry:Math.round(clampN(p.ry,-180,180,0)),rz:Math.round(clampN(p.rz,-180,180,0))});
   }
   if(!d.parts.length)d.parts.push({s:'box',c:'#8a8f99',w:.6,h:.6,d:.6,x:0,y:.3,z:0});
   return d;

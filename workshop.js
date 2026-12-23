@@ -23,12 +23,12 @@ function renderWorkshop(){
   $('dspecial').innerHTML=Object.entries(spec).map(([k,l])=>`<option value="${k}"${d.special===k?' selected':''}>${esc(l)}</option>`).join('');
   const S=STAT[d.kind];
   $('dstats').innerHTML=Object.entries(S).map(([k,[lo,hi,,lab]])=>`<label class="stat"><span>${esc(lab)} <b id="sv_${k}">${d.stats[k]}</b></span><input type="range" id="st_${k}" data-k="${k}" min="${lo}" max="${hi}" step="1" value="${d.stats[k]}"></label>`).join('');
-  $('dparts').innerHTML=d.parts.map((p,i)=>`<div class="prow" data-i="${i}">
+  const LM=PART_LIM(d.kind);$('dparts').innerHTML=d.parts.map((p,i)=>`<div class="prow" data-i="${i}">
     <select data-f="s" aria-label="Part shape">${Object.entries(SHAPES).map(([k,l])=>`<option value="${k}"${p.s===k?' selected':''}>${l}</option>`).join('')}</select>
     <select data-f="f" aria-label="Part surface">${Object.entries(FINISH).map(([k,l])=>`<option value="${k}"${(p.f||'plain')===k?' selected':''}>${l}</option>`).join('')}</select>
     <input type="color" data-f="c" value="${p.c}" aria-label="Part colour">
-    ${['w','h','d'].map(f=>`<label>${{w:'W',h:'H',d:'D'}[f]}<input type="number" data-f="${f}" step="0.1" min="0.05" max="3" value="${num4(p[f])}"></label>`).join('')}
-    ${['x','y','z'].map(f=>`<label>${f.toUpperCase()}<input type="number" data-f="${f}" step="0.1" min="${f==='y'?0:-2}" max="${f==='y'?4:2}" value="${num4(p[f])}"></label>`).join('')}
+    ${['w','h','d'].map(f=>`<label>${{w:'W',h:'H',d:'D'}[f]}<input type="number" data-f="${f}" step="0.1" min="0.05" max="${LM.s}" value="${num4(p[f])}"></label>`).join('')}
+    ${['x','y','z'].map(f=>`<label>${f.toUpperCase()}<input type="number" data-f="${f}" step="0.1" min="${f==='y'?0:-LM.xz}" max="${f==='y'?LM.y:LM.xz}" value="${num4(p[f])}"></label>`).join('')}
     ${[['ry','Turn'],['rx','Tilt'],['rz','Roll']].map(([f,l])=>`<label>${l}<input type="number" class="deg" data-f="${f}" step="15" min="-180" max="180" value="${p[f]||0}"></label>`).join('')}
     <button class="mini" data-act="del" aria-label="Remove part">×</button></div>`).join('');
   $('addpart').disabled=d.parts.length>=MAXPARTS;$('addpart').textContent=d.parts.length>=MAXPARTS?`${MAXPARTS} parts is the most`:'Add part';
@@ -49,7 +49,7 @@ $('dstats').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return
 $('dparts').addEventListener('input',e=>{const row=e.target.closest('.prow');const f=e.target.dataset.f;if(!row||!f)return;const p=dsel().parts[+row.dataset.i];p[f]=f==='s'||f==='c'||f==='f'?e.target.value:+e.target.value;designChanged(false)});
 $('dparts').addEventListener('change',e=>{if(e.target.tagName==='INPUT'&&e.target.type==='number'||e.target.tagName==='SELECT')designChanged(true)});
 $('dparts').addEventListener('click',e=>{const b=e.target.closest('[data-act="del"]');if(!b)return;const d=dsel();if(d.parts.length<=1)return;d.parts.splice(+b.closest('.prow').dataset.i,1);designChanged(true)});
-$('addpart').onclick=()=>{const d=dsel();if(d.parts.length>=MAXPARTS)return;const last=d.parts[d.parts.length-1]||{y:0};d.parts.push({s:'sphere',f:'plain',c:'#ffd23f',w:.4,h:.4,d:.4,x:0,y:Math.min(4,last.y+.5),z:0,rx:0,ry:0,rz:0});designChanged(true)};
+$('addpart').onclick=()=>{const d=dsel();if(d.parts.length>=MAXPARTS)return;const last=d.parts[d.parts.length-1]||{y:0};d.parts.push({s:'sphere',f:'plain',c:'#ffd23f',w:.4,h:.4,d:.4,x:0,y:Math.min(PART_LIM(d.kind).y,last.y+.5),z:0,rx:0,ry:0,rz:0});designChanged(true)};
 $('newcreature').onclick=()=>{const d=newDesign('creature');d.name=uniqueDesignName(d.name);designs.push(d);wsel=designs.length-1;designChanged(true)};
 $('newproj').onclick=()=>{const d=newDesign('projectile');d.name=uniqueDesignName(d.name);designs.push(d);wsel=designs.length-1;designChanged(true)};
 $('newbuilding').onclick=()=>{const d=newDesign('structure');d.name=uniqueDesignName(d.name);designs.push(d);wsel=designs.length-1;designChanged(true)};

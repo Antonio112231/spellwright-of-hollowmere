@@ -110,6 +110,7 @@ addEventListener('keydown',e=>{
   keys[e.code]=true;
   if(e.repeat)return;
   if(e.code==='KeyB'){e.preventDefault();openBook();return}
+  if(typeof voiceKey==='function'&&voiceKey(e.code)){e.preventDefault();return}
   if(e.code==='KeyV'){camMode=camMode==='first'?'third':'first';banner(camMode==='first'?'Looking through your own eyes':'Watching yourself from behind');return}
   if(e.code==='KeyP'&&st.state==='play'){pauseGame();return}
   if(e.code==='ShiftLeft'&&st.state==='play'){setAimMode(aimMode==='hold'?'lock':'hold');return}
