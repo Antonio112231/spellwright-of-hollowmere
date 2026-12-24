@@ -1,4 +1,4 @@
-// Spellwright of Hollowmere: the island, the monsters and running spells.
+// Battle of Wands: the island, the monsters and running spells.
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));

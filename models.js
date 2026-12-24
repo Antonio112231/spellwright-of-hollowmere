@@ -1,4 +1,4 @@
-// Spellwright of Hollowmere: detailed models, built from code (no image files).
+// Battle of Wands: detailed models, built from code (no image files).
 // Noise-shaped rocks and leaves, bent tubes for branches and limbs, painted textures for bark, stone and cloth.
 const MX=window.THREE;
 // ---------- noise ----------
@@ -358,7 +358,7 @@ function drawPages(sp,reveal){
   const R=mrand(7);x.fillStyle='rgba(120,90,40,.06)';for(let i=0;i<260;i++){x.beginPath();x.arc(R()*W,R()*H,2+R()*14,0,6.283);x.fill()}
   x.strokeStyle='rgba(110,70,30,.55)';x.lineWidth=3;x.strokeRect(30,30,W/2-60,H-60);x.strokeRect(W/2+30,30,W/2-60,H-60);
   x.fillStyle='#3a2410';x.textAlign='center';
-  if(!sp){x.font='italic 44px Georgia,serif';x.fillText('Spellwright’s',W/4,H/2-20);x.fillText('Grimoire',W/4,H/2+40);x.font='italic 26px Georgia,serif';x.fillStyle='#6a4a24';x.fillText('Cast a spell to open it',W*.75,H/2);SBOOK.tex&&(SBOOK.tex.needsUpdate=true);return}
+  if(!sp){x.font='italic 44px Georgia,serif';x.fillText('Wizard’s',W/4,H/2-20);x.fillText('Grimoire',W/4,H/2+40);x.font='italic 26px Georgia,serif';x.fillStyle='#6a4a24';x.fillText('Cast a spell to open it',W*.75,H/2);SBOOK.tex&&(SBOOK.tex.needsUpdate=true);return}
   const fit=(t,max,size)=>{let s=size;x.font=`bold ${s}px Georgia,serif`;while(x.measureText(t).width>max&&s>24){s-=2;x.font=`bold ${s}px Georgia,serif`}};
   fit(sp.name,W/2-110,54);x.fillText(sp.name,W/4,100);
   x.strokeStyle='#7a4a1c';x.lineWidth=2;x.beginPath();x.moveTo(90,126);x.lineTo(W/2-90,126);x.stroke();

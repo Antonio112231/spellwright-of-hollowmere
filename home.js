@@ -1,6 +1,6 @@
-// Spellwright of Hollowmere: the home screen, the campaign, custom maps and the map maker.
+// Battle of Wands: the home screen, the campaign, custom maps and the map maker.
 let homeOn=false,makerOn=false,camp=loadCamp(),myMaps=loadMaps();
-const STAND=()=>({kind:'stand',name:'Last stand',intro:'You are the last Spellwright of Hollowmere. Hold the island through four waves of bog creatures, ending with the Hollowbark Elder.',map:HOLLOWMERE()});
+const STAND=()=>({kind:'stand',name:'Last stand',intro:'You are the last wizard of Hollowmere. Hold the island through four waves of bog creatures, ending with the Hollowbark Elder.',map:HOLLOWMERE()});
 const mapKey=m=>JSON.stringify([m.theme,m.props,m.ter||null]);
 function ensureWorld(m){const k=mapKey(m);if(R3&&W3.key!==k){buildWorld(m);W3.key=k}}
 // ---------- moving between the menu and play ----------

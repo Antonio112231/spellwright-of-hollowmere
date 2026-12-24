@@ -1,7 +1,7 @@
 // errors show on the page when the address ends in ?debug, for testing
 const DBG=/[?&]debug/.test(location.search);function dbg(t){if(!DBG)return;let d=document.getElementById('dbg');if(!d){d=document.createElement('pre');d.id='dbg';d.style.cssText='position:fixed;left:0;bottom:0;max-height:40vh;overflow:auto;z-index:99;background:#300c;color:#fdd;font:11px monospace;margin:0;padding:6px;white-space:pre-wrap;max-width:70vw';document.body.appendChild(d)}d.textContent+=t+'\n';if(d.textContent.length>6000)d.textContent=d.textContent.slice(-5000);d.scrollTop=1e9}
 if(window.__early){for(const t of __early)dbg('(at load) '+t);window.__early=null}addEventListener('error',e=>dbg('ERR '+e.message+' @'+(e.filename||'').split('/').pop()+':'+e.lineno));addEventListener('unhandledrejection',e=>dbg('REJ '+(e.reason&&e.reason.message||e.reason)));
-// Spellwright of Hollowmere: spells list, key bindings, HUD, first-person input and the game loop.
+// Battle of Wands: spells list, key bindings, HUD, first-person input and the game loop.
 const STORE='spellwright-v4';
 function load(){try{const s=JSON.parse(localStorage.getItem(STORE));if(Array.isArray(s)&&s.length){const c=s.map(sanitizeSpell).filter(Boolean);if(c.length)return c}}catch(e){}return null}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(spells))}catch(e){}}

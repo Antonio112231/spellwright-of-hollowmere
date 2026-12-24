@@ -1,4 +1,4 @@
-// Spellwright of Hollowmere: playing online. Accounts, friends and parties live in Supabase; live matches use its realtime channels.
+// Battle of Wands: playing online. Accounts, friends and parties live in Supabase; live matches use its realtime channels.
 const SB_URL='https://lhbywcejxwfneijqszbl.supabase.co',SB_KEY='sb_publishable_6ZLaQbHmU9tQL_ly9LeQvA_XV6VRhQU';
 const NET={sb:null,token:'',me:null,state:null,pollT:null,partyCh:null,partyId:null,matchCh:null,live:false,host:false,matchId:null,lastMatch:null,
   out:{fx:[],h:[],k:[]},sendT:null,replaying:false,nid:1,ghosts:{},present:new Set(),lookT:0,err:''};

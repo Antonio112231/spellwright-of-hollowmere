@@ -1,4 +1,4 @@
-// Spellwright of Hollowmere: things spells make and throw (boulders, walls, swords), portals, copies of you and curses.
+// Battle of Wands: things spells make and throw (boulders, walls, swords), portals, copies of you and curses.
 const OBJ_LIFE={boulder:25,rock:20,wall:14,sword:20,spike:15,fireorb:15,waterorb:15,shard:1.4};
 function makeObj(k,x,y,z,ctx){
   if(st.objs.length>=60){const old=st.objs.find(o=>o.state==='idle')||st.objs[0];objGone(old)}

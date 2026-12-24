@@ -1,4 +1,4 @@
-// Spellwright of Hollowmere: a self-playing test, only with ?autotest in the address.
+// Battle of Wands: a self-playing test, only with ?autotest in the address.
 (function(){
   if(!/[?&]autotest/.test(location.search))return;
   const NINE=['Boulder sling','Stone wall burst','Storm bubble','Portal loop','Hanging boulder','Mirror veil','Frog curse','Arrow ward','Seeking swords'];

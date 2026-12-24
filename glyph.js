@@ -1,4 +1,4 @@
-// Spellwright of Hollowmere: every spell's one-of-a-kind glyph.
+// Battle of Wands: every spell's one-of-a-kind glyph.
 // The glyph is built from the spell's code alone: every block, every value and slot, and the order of the blocks.
 // The same code always draws the same glyph; change any block or number and the glyph changes.
 // The spell's name, key and where its scripts sit on the page don't count.

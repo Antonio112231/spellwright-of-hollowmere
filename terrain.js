@@ -1,4 +1,4 @@
-// Spellwright of Hollowmere: sculpted land. A 65 x 65 grid of heights and ground paint covers the island.
+// Battle of Wands: sculpted land. A 65 x 65 grid of heights and ground paint covers the island.
 const TN=65;let TSPAN=42,TCELL=2*TSPAN/(TN-1); // grid from -TSPAN to TSPAN metres; 42 for normal maps, wider for big arenas
 const TPAINT=[{n:'Grass',c:null},{n:'Stone',c:0x7c7a74},{n:'Sand',c:0xcbb27e},{n:'Snow',c:0xf2f6fa},{n:'Dirt path',c:0x7a5e3c},{n:'Moss',c:0x3d6a2a},{n:'Ash',c:0x3a3230},{n:'Lava',c:0xff5a10}];
 const TMAXH=12,TMINH=-4;

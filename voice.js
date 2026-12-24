@@ -1,4 +1,4 @@
-// Spellwright of Hollowmere: voice chat in online team battles. Players talk straight to each other (WebRTC);
+// Battle of Wands: voice chat in online team battles. Players talk straight to each other (WebRTC);
 // the battle's own channel carries the hand-shakes. "Nearby" voices get quieter with distance and reach both
 // teams; the two team channels are private: only teammates who picked the same channel hear you.
 const VC_CHANNELS={near:'Nearby',t1:'Team channel 1',t2:'Team channel 2'};

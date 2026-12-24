@@ -1,4 +1,4 @@
-// Spellwright of Hollowmere: spell paths. Shape the way a spell's bolts and projectiles travel from your hand to
+// Battle of Wands: spell paths. Shape the way a spell's bolts and projectiles travel from your hand to
 // the target: curve them left or right, arc them high, spiral them, or end beside the target on purpose.
 const THROWS={push:{n:'Push forward',o:[.7,-.1,.25]},over:{n:'Overhand throw',o:[.2,.95,.35]},under:{n:'Underhand lob',o:[.45,-.55,.25]},sweep:{n:'Side sweep',o:[.25,0,1.1]},spin:{n:'Spin release',o:[-.2,.35,-.8]}};
 const PATH_AFTER={on:'Keep flying the same way',stop:'Burst where the path ends'};

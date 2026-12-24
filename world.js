@@ -1,4 +1,4 @@
-// Spellwright of Hollowmere: solid things to stand on and hide behind. Blocks, ramps, floors, pillars,
+// Battle of Wands: solid things to stand on and hide behind. Blocks, ramps, floors, pillars,
 // crates and walls that break. Big arenas are built from these.
 const SOLID_KINDS={
  block:{n:'Stone block',col:0x8a8478,m:'stone'},

@@ -1,4 +1,4 @@
-// Spellwright of Hollowmere: block language, mana cost and the spell interpreter.
+// Battle of Wands: block language, mana cost and the spell interpreter.
 // Classic script: top-level names are shared with game.js, editor.js and main.js.
 
 // ---------- Sonia's tables (the base of every mana cost) ----------

@@ -1,4 +1,4 @@
-// Spellwright of Hollowmere: map themes, the campaign, and saved custom maps.
+// Battle of Wands: map themes, the campaign, and saved custom maps.
 const THEMES={
  marsh:{n:'Moonlit marsh',sky:['#0b1430','#24365e','#4f5f86','#c98a6b','#2a3a4a','#14222a'],bg:0x1b2a44,fog:0x2a3a55,fogD:.014,hemi:[0x9fb8ff,0x2a3b22,.7],sun:[0xd6e2ff,1.1],rim:[0xffa36b,.45],
   ground:[0x2f6230,0x234a26,0x2f5a34],path:0x8a7550,sand:0xb9a77a,grass:[.24,.32,.45,.28],water:0x1d4f58,exp:.95,stars:1,leaf:'green'},

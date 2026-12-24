@@ -1,4 +1,4 @@
-// Spellwright of Hollowmere: team battles. Your team against another, in rounds, against rival wizards and friends.
+// Battle of Wands: team battles. Your team against another, in rounds, against rival wizards and friends.
 const TEAMS=[{n:'Gold',c:'#f0c97a',hex:0xf0c97a},{n:'Violet',c:'#b48cff',hex:0xb48cff}];
 const BOT_NAMES=['Ashwick','Morrow','Bramble','Quill','Fen','Thistle','Corvin','Sable','Wren','Juniper','Rook','Hazel'];
 const ROUND_WIN=3;

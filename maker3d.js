@@ -1,4 +1,4 @@
-// Spellwright of Hollowmere: the map maker in 3D. Sculpt and paint the land and place things, while flying a camera around the island.
+// Battle of Wands: the map maker in 3D. Sculpt and paint the land and place things, while flying a camera around the island.
 const BRUSHES=[['raise','Raise land','#c9a46a'],['lower','Lower land','#6a5038'],['smooth','Smooth','#9ab08a'],['flatten','Flatten','#b0a890'],['pond','Dig water','#3aa8ff'],['hills','Rough hills','#7a9a5a'],['paint','Paint ground','#e0c080']];
 MK.view='3d';MK.brushR=4;MK.brushK=.6;MK.paint=1;MK.T=null;MK.cam={yaw:-Math.PI/2,pitch:.85,dist:52,tx:0,tz:0};MK.down=null;MK.rebuildT=0;
 // extra tools in the left column

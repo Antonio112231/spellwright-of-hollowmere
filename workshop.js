@@ -1,4 +1,4 @@
-// Spellwright of Hollowmere: the workshop screen inside the spellbook.
+// Battle of Wands: the workshop screen inside the spellbook.
 let wsel=0,wshowing=false,wpr=null;
 const dsel=()=>designs[wsel];
 function saveDesigns(){try{localStorage.setItem('spellwright-designs',JSON.stringify(designs))}catch(e){}}

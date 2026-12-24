@@ -1,4 +1,4 @@
-// Spellwright of Hollowmere: the spellbook, built on the open-source Blockly editor with its rounded "zelos" blocks.
+// Battle of Wands: the spellbook, built on the open-source Blockly editor with its rounded "zelos" blocks.
 let editing=0,bookOpen=false,wasPaused=true,ws=null,loading=false;
 const BL=window.Blockly;
 const sp=()=>spells[editing];

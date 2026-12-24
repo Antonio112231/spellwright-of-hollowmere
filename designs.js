@@ -1,4 +1,4 @@
-// Spellwright of Hollowmere: the workshop. Players design their own creatures and buildings from parts,
+// Battle of Wands: the workshop. Players design their own creatures and buildings from parts,
 // and the mana cost comes from what the design can do and how big it is.
 const SHAPES={rbox:'Rounded block',box:'Block',sphere:'Ball',capsule:'Capsule',blob:'Lumpy blob',cyl:'Pillar',cone:'Cone',dome:'Dome',wedge:'Wedge',spike:'Curved spike',leaf:'Leaf',torus:'Ring',gem:'Gem'};
 const FINISH={plain:'Smooth',stone:'Stone',wood:'Wood',bark:'Bark',moss:'Moss',leaf:'Leafy',cloth:'Cloth',fur:'Fur',scales:'Scales',metal:'Metal',crystal:'Crystal',glow:'Glowing'};

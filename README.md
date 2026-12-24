@@ -1,4 +1,4 @@
-# Spellwright of Hollowmere
+# Battle of Wands
 
 A browser wizard game: build spells from blocks, sculpt your own maps, and fight in team battles alone or online with friends.
 

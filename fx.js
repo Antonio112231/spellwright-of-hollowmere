@@ -1,4 +1,4 @@
-// Spellwright of Hollowmere: spell effects. Glowing sparks, smoke, embers, flashes of light, shockwaves, lightning and screen shake.
+// Battle of Wands: spell effects. Glowing sparks, smoke, embers, flashes of light, shockwaves, lightning and screen shake.
 const FX={on:false,P:[],L:[],meshes:[],shakeA:0,shakeX:0,shakeY:0,MAX:2600};
 // element looks: core colour, outer colour, smoke colour (or none), how particles fall
 const ELEM={
