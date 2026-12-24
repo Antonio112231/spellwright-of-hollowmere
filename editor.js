@@ -165,7 +165,9 @@ function nameDone(ok){const n=$('nin').value.replace(/[^\w \-]/g,'').trim().slic
 $('nok').onclick=()=>nameDone(true);$('ncancel').onclick=()=>nameDone(false);
 $('nin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();nameDone(true)}if(e.key==='Escape'){e.preventDefault();e.stopPropagation();nameDone(false)}});
 function openBook(i){
-  bookOpen=true;wasPaused=paused;paused=true;keys={};if(document.pointerLockElement)document.exitPointerLock?.();
+  // in an online match the fight keeps running for everyone while the book is open; your wizard just stands still
+  const live=typeof level!=='undefined'&&level&&level.online&&st&&st.state==='play';
+  bookOpen=true;wasPaused=paused;if(!live)paused=true;keys={};mouseDown=false;if(typeof pad!=="undefined"){pad.x=pad.y=0}if(document.pointerLockElement)document.exitPointerLock?.();
   $('book').hidden=false;$('share').hidden=true;if(typeof showWorkshop==='function'&&wshowing)showWorkshop(false);
   const ok=ensureWS();
   selectSpell(typeof i==='number'?i:editing);
