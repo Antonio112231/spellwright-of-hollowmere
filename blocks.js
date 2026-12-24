@@ -351,3 +351,7 @@ const validKey=k=>typeof k==='string'&&/^(Key[A-Z]|Digit\d|Mouse[0-4]|F\d{1,2}|S
 function usedDesigns(sp){const out=new Set();const w=list=>{for(const b of list){if((b.t==='csummon'||b.t==='cbuild'||b.t==='myproj')&&b.v.d)out.add(b.v.d);if(b.in)w(b.in);if(b.else)w(b.else)}};for(const s of sp.scripts)w(s.list);return designs.filter(d=>out.has(d.name))}
 const encodeSpell=sp=>'SPELL1:'+btoa(unescape(encodeURIComponent(JSON.stringify({...sp,designs:usedDesigns(sp)}))));
 function decodeSpell(t){try{t=String(t).trim();if(t.startsWith('SPELL1:'))t=t.slice(7);const raw=JSON.parse(decodeURIComponent(escape(atob(t))));const s=sanitizeSpell(raw);if(s)s.designs=(Array.isArray(raw.designs)?raw.designs:[]).slice(0,20).map(sanitizeDesign).filter(Boolean);return s}catch(e){return null}}
+
+// demo: no custom buildings or custom creatures to summon
+const DEMO_OFF=['csummon','cbuild'];
+function demoUses(sp){let hit=false;const w=l=>{for(const b of l||[]){if(DEMO_OFF.includes(b.t))hit=true;w(b.in);w(b.else)}};for(const s of (sp&&sp.scripts)||[])w(s.list);return hit}

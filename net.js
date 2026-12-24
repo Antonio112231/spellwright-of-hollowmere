@@ -42,7 +42,7 @@ function renderOnline(){
       ${(lead||m.id===NET.me.id)?`<button class="sb" data-team="${m.id}:${1-t}" title="Move to ${TEAMS[1-t].n}">→ ${TEAMS[1-t].n}</button>`:''}${lead&&m.id!==NET.me.id?`<button class="sb x" data-kick="${m.id}" aria-label="Remove from party">×</button>`:''}</div>`).join('')||'<p class="help">Nobody yet</p>';
     const maps=myMaps.map((m,i)=>`<option value="${i}"${st0.custom===m.name?' selected':''}>${esc(m.name)}</option>`).join('');
     party=`<h3>Your party</h3><div class="teams"><div class="tcol" style="border-color:${TEAMS[0].c}"><b style="color:${TEAMS[0].c}">${TEAMS[0].n}</b>${team(0)}</div><div class="tcol" style="border-color:${TEAMS[1].c}"><b style="color:${TEAMS[1].c}">${TEAMS[1].n}</b>${team(1)}</div></div>
-     <div class="pset">${lead?`<label>Game<select id="pmode"><option value="arena"${mode==='arena'?' selected':''}>Team battle on an arena</option><option value="custom"${mode==='custom'?' selected':''}>Custom game on your map</option></select></label>
+     <div class="pset">${lead?`<label>Game<select id="pmode"><option value="arena"${mode==='arena'?' selected':''}>Team battle on an arena</option></select></label>
       ${mode==='arena'?`<label>Arena<select id="pmap">${ARENAS().map(m=>`<option${st0.map===m.name?' selected':''}>${esc(m.name)}</option>`).join('')}</select></label>`:`<label>Map<select id="pcustom">${maps||'<option value="">Make a map in the map maker first</option>'}</select></label>`}
       <label>Game mode<select id="pgm">${Object.entries(MODES).map(([k,m])=>`<option value="${k}"${(st0.gm||'elim')===k?' selected':''}>${esc(m.n)}</option>`).join('')}</select></label>
       <p class="help">${esc((MODES[st0.gm]||MODES.elim).d)}</p>

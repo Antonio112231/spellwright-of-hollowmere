@@ -234,12 +234,12 @@ function act0(b,ctx){
     case'glow':p.glow=COLOR_HEX[b.v.k]||p.glow;p.glowT=Math.max(p.glowT,N('s'));break;
     case'say':p.say=String(raw(b,'t',ctx)??'').slice(0,60);p.sayT=N('s');break;
     case'sparkle':p.sparkT=Math.max(p.sparkT,N('s'));break;
-    case'csummon':{const dz=designByName(b.v.d,'creature');if(!dz){num(ctx.x,2,ctx.z,'No such design','#cfd6ff');break}
+    case'csummon':if(typeof DEMO_OFF!=='undefined')break;{const dz=designByName(b.v.d,'creature');if(!dz){num(ctx.x,2,ctx.z,'No such design','#cfd6ff');break}
       const A=designAnimal(dz),n=Math.round(N('n')),q=P('p');let made=0;
       for(let j=0;j<n;j++){if(st.pets.length>=30)break;const a=(st.pets.length+j)*2.4,r=1+j*.4;
         const pet={A,k:'custom',x:q.x+Math.cos(a)*r,z:q.z+Math.sin(a)*r,r:A.r,hp:A.hp,life:A.life,cd:0,mesh:null};clampA(pet);st.pets.push(pet);made++}
       burst3(q.x,1,q.z,0xfff6c8,18);break}
-    case'cbuild':{const dz=designByName(b.v.d,'structure');if(!dz){num(ctx.x,2,ctx.z,'No such design','#cfd6ff');break}
+    case'cbuild':if(typeof DEMO_OFF!=='undefined')break;{const dz=designByName(b.v.d,'structure');if(!dz){num(ctx.x,2,ctx.z,'No such design','#cfd6ff');break}
       const q=P('p'),o={x:q.x,z:q.z};clampA(o);const z=designSize(dz);
       st.builds.push({k:'custom',design:dz,x:o.x,z:o.z,r:Math.max(.5,z.rad),hp:dz.stats.hp,t:dz.stats.life,cd:0,rot:-ctx.dir+Math.PI/2});
       burst3(o.x,1,o.z,0xffe9a6,18);break}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Battle of Wands</title>
+<title>Battle of Wands (demo)</title>
 <meta name="claude:search" content="A first-person 3D browser fantasy game where you play a wizard who codes spells by snapping colourful blocks together in a visual block-coding editor, with triggers, loops, if checks, variables, motion, damage, healing, status effects, boosts, summoned animals and buildings. Every spell gets a live mana cost and can be bound to any key. You then fight waves of bog monsters on a misty marsh island. Spell crafting, coding wizard, wave survival.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Cinzel+Decorative:wght@700&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -271,22 +271,16 @@ body.making .stage>*:not(#cv){display:none!important}
 
 <div id="home" hidden>
   <div class="hl">
-    <h1 class="title">Battle<small>of Wands</small></h1>
+    <h1 class="title">Battle<small>of Wands · Demo</small></h1>
     <nav class="menu" aria-label="Main menu">
       <button class="mi" data-go="arena">Team battle</button>
       <button class="mi" data-go="online">Play online <b id="obadge" class="badge" hidden></b></button>
-      <button class="mi" data-go="campaign">Campaign</button>
-      <button class="mi" data-go="play">Last stand</button>
-      <button class="mi" data-go="maps">Custom maps</button>
-      <button class="mi" data-go="maker">Map maker</button>
-      <button class="mi" data-go="workshop">Workshop</button>
       <button class="mi" data-go="book">Spellbook</button>
-      <button class="mi" data-go="explore">Explore arenas</button>
       <button class="mi" data-go="settings">Settings</button>
       <button class="mi" data-go="how">How to play</button>
       <button class="mi" data-go="feedback">Bugs and ideas</button>
     </nav>
-    <div class="hfoot">Code your spells from blocks. Every spell gets its own glyph.</div>
+    <div class="hfoot">Code your spells from blocks. Every spell gets its own glyph.<br>This is the free demo: one arena and room for 3 spells in your spellbook.</div>
   </div>
   <section class="hpanel" id="hp_arena" hidden>
     <h2>Team battle</h2><p>Your team against rival wizards on a big arena with towers, bridges and walls that break. To battle friends, use Play online.</p>
@@ -377,7 +371,7 @@ body.making .stage>*:not(#cv){display:none!important}
 <div id="book" hidden role="dialog" aria-label="Spellbook">
   <div class="topbar">
     <h2>Spellbook</h2>
-    <span class="seg"><button class="tb on" id="tabspells">Spells</button><button class="tb" id="tabwork">Workshop</button><button class="tb" id="tabpath">Spell path</button></span>
+    <span class="seg"><button class="tb on" id="tabspells">Spells</button><button class="tb" id="tabwork" hidden>Workshop</button><button class="tb" id="tabpath">Spell path</button></span>
     <input type="text" id="sname" maxlength="24" aria-label="Spell name">
     <button class="tb" id="keybtn">Key: none</button>
     <select id="preset" aria-label="Load a recipe into this spell"></select>

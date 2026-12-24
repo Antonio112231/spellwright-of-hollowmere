@@ -2,8 +2,8 @@
 const DBG=/[?&]debug/.test(location.search);function dbg(t){if(!DBG)return;let d=document.getElementById('dbg');if(!d){d=document.createElement('pre');d.id='dbg';d.style.cssText='position:fixed;left:0;bottom:0;max-height:40vh;overflow:auto;z-index:99;background:#300c;color:#fdd;font:11px monospace;margin:0;padding:6px;white-space:pre-wrap;max-width:70vw';document.body.appendChild(d)}d.textContent+=t+'\n';if(d.textContent.length>6000)d.textContent=d.textContent.slice(-5000);d.scrollTop=1e9}
 if(window.__early){for(const t of __early)dbg('(at load) '+t);window.__early=null}addEventListener('error',e=>dbg('ERR '+e.message+' @'+(e.filename||'').split('/').pop()+':'+e.lineno));addEventListener('unhandledrejection',e=>dbg('REJ '+(e.reason&&e.reason.message||e.reason)));
 // Battle of Wands: spells list, key bindings, HUD, first-person input and the game loop.
-const STORE='spellwright-v4';
-function load(){try{const s=JSON.parse(localStorage.getItem(STORE));if(Array.isArray(s)&&s.length){const c=s.map(sanitizeSpell).filter(Boolean);if(c.length)return c}}catch(e){}return null}
+const STORE='battlewands-demo-v1';
+function load(){try{const s=JSON.parse(localStorage.getItem(STORE));if(Array.isArray(s)&&s.length){const c=s.map(sanitizeSpell).filter(Boolean);if(c.length)return c.slice(0,DEMO_SPELLS)}}catch(e){}return null}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(spells))}catch(e){}}
 
 // ---------- key names and bindings ----------
@@ -142,15 +142,15 @@ function frame(t){
   requestAnimationFrame(frame);
 }
 function defaultSpells(){
-  const pick=[['Fireball','Mouse0'],['Storm volley','Mouse2'],['Mending light','KeyE'],['Disappear','KeyQ'],['Frost fan','KeyF'],['Sentry orb','KeyR']];
+  const pick=[['Fireball','Mouse0'],['Frost fan','Mouse2'],['Mending light','KeyE']];
   return pick.map(([n,k])=>{const s=norm(clone(PRESETS[n]));s.key=k;return s});
 }
 function start(d){
   const hd=d&&Array.isArray(d.designs)?d.designs.map(sanitizeDesign).filter(Boolean):null;
-  designs=(hd&&hd.length?hd:null)||loadDesigns()||DEFAULT_DESIGNS.map(sanitizeDesign);
+  designs=DEFAULT_DESIGNS.map(sanitizeDesign);
   if(!designs.some(d=>d.kind==='projectile'))designs.push(...DEFAULT_PROJECTILES.map(sanitizeDesign));
   const fromHot=d&&Array.isArray(d.spells)?d.spells.map(sanitizeSpell).filter(Boolean):null;
-  spells=(fromHot&&fromHot.length?fromHot:null)||load()||defaultSpells();
+  spells=((fromHot&&fromHot.length?fromHot:null)||load()||defaultSpells()).slice(0,DEMO_SPELLS);
   spells.forEach(norm);
   newGame();renderSlots();
   let ok3=true;try{initGL();W3.key=mapKey(HOLLOWMERE());new ResizeObserver(resize).observe(cv);resize()}catch(err){R3=null;ok3=false;console.warn(err);dbg('3D: '+(err&&err.stack||err))}

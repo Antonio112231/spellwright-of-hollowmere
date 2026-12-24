@@ -97,7 +97,7 @@ function ensureWS(){
       grid:{spacing:40,length:2,colour:'#dfe3e8',snap:false},move:{scrollbars:true,drag:true,wheel:false}});
     for(const [c] of CATS){if(c==='vars'||c==='lists')continue;ws.registerToolboxCategoryCallback('SW_CAT_'+c,()=>{
       const s=sp(),fill={msg:s.msgs[0],spell:(spells.find(x=>x!==s)||s).name,var:s.vars[0],list:s.lists[0],creature:(designs.find(d=>d.kind==='creature')||{}).name,structure:(designs.find(d=>d.kind==='structure')||{}).name,projectile:(designs.find(d=>d.kind==='projectile')||{}).name};
-      const out=Object.keys(B).filter(t=>B[t].cat===c).map(t=>{const v={};for(const k in B[t].f||{}){const ft=B[t].f[k].type;if(fill[ft])v[k]=fill[ft]}return item(mk(t,v))});
+      const out=Object.keys(B).filter(t=>B[t].cat===c&&!DEMO_OFF.includes(t)).map(t=>{const v={};for(const k in B[t].f||{}){const ft=B[t].f[k].type;if(fill[ft])v[k]=fill[ft]}return item(mk(t,v))});
       if(c==='events')out.push({kind:'button',text:'Make a message',callbackkey:'SW_MSG'});return out})}
     ws.registerToolboxCategoryCallback('SW_VARS',()=>{const s=sp(),v=s.vars[0];return[{kind:'button',text:'Make a variable',callbackkey:'SW_VAR'},...s.vars.map(n=>item(mk('getv',{v:n}))),...(v?[item(mk('setv',{v})),item(mk('chv',{v}))]:[])]});
     ws.registerToolboxCategoryCallback('SW_LISTS',()=>{const s=sp(),l=s.lists[0];return[{kind:'button',text:'Make a list',callbackkey:'SW_LIST'},...(l?['ladd','laddm','lclear','litem','llen'].map(t=>item(mk(t,{l}))):[])]});
@@ -138,8 +138,10 @@ $('sname').addEventListener('input',e=>{const old=sp().name,n=e.target.value.rep
   for(const s of spells)for(const sc of s.scripts)renameRef(sc.list,old,n);changed()});
 function renameRef(list,old,n){for(const b of list){if(b.t==='runslot'&&b.v.k===old)b.v.k=n;if(b.in)renameRef(b.in,old,n);if(b.else)renameRef(b.else,old,n)}}
 function uniqueName(n){let x=n,i=2;while(spells.some(s=>s.name===x))x=`${n} ${i++}`;return x}
-$('newspell').onclick=()=>{const s=blankSpell();s.name=uniqueName('New spell');s.key='';spells.push(s);selectSpell(spells.length-1);changed()};
-$('dupspell').onclick=()=>{const s=clone(sp());s.name=uniqueName(s.name);s.key='';spells.push(s);selectSpell(spells.length-1);changed()};
+const demoFull=()=>{if(spells.length<DEMO_SPELLS)return false;showBookMsg('The demo spellbook holds '+DEMO_SPELLS+' spells. Delete one first, or load a recipe into a spell you have.');return true};
+function showBookMsg(t){$('share').hidden=false;$('sharemsg').textContent=t}
+$('newspell').onclick=()=>{if(demoFull())return;const s=blankSpell();s.name=uniqueName('New spell');s.key='';spells.push(s);selectSpell(spells.length-1);changed()};
+$('dupspell').onclick=()=>{if(demoFull())return;const s=clone(sp());s.name=uniqueName(s.name);s.key='';spells.push(s);selectSpell(spells.length-1);changed()};
 let delArm=0;
 $('delspell').onclick=()=>{
   if(spells.length<=1){$('bindmsg').textContent='You need at least one spell.';return}
@@ -148,12 +150,12 @@ $('delspell').onclick=()=>{
 };
 $('keybtn').onclick=()=>{$('keybtn').textContent='Press a key or click a mouse button…';$('bindmsg').textContent='Esc keeps the old key. Backspace clears it.';
   startBind(editing,msg=>{$('bindmsg').textContent=msg;renderList()})};
-$('preset').innerHTML='<option value="">Load a recipe…</option>'+Object.keys(PRESETS).map(k=>`<option>${esc(k)}</option>`).join('')+'<option value="__blank">Blank page</option>';
+$('preset').innerHTML='<option value="">Load a recipe…</option>'+Object.keys(PRESETS).filter(k=>!demoUses(PRESETS[k])).map(k=>`<option>${esc(k)}</option>`).join('')+'<option value="__blank">Blank page</option>';
 $('preset').addEventListener('change',e=>{const v=e.target.value;if(!v)return;const key=sp().key;const s=norm(v==='__blank'?blankSpell():clone(PRESETS[v]));
   s.name=uniqueName(s.name===sp().name?s.name:s.name);s.key=key;spells[editing]=s;e.target.value='';selectSpell(editing);changed()});
 $('sharebtn').onclick=()=>{const p=$('share');p.hidden=!p.hidden;if(!p.hidden){$('codeout').value=encodeSpell(sp());$('sharemsg').textContent=''}};
 $('copycode').onclick=async()=>{const t=$('codeout');t.select();try{await navigator.clipboard.writeText(t.value);$('sharemsg').textContent='Copied. Paste it anywhere to share this spell.'}catch(e){$('sharemsg').textContent='Your browser blocked copying. The code is selected, so copy it with your keyboard.'}};
-$('loadcode').onclick=()=>{const s=decodeSpell($('codein').value);if(!s){$('sharemsg').textContent='That code didn’t work. Check you copied all of it.';return}
+$('loadcode').onclick=()=>{if(demoFull())return;const s=decodeSpell($('codein').value);if(!s){$('sharemsg').textContent='That code didn’t work. Check you copied all of it.';return}
   s.name=uniqueName(s.name);let note='';
   const nd=(s.designs||[]).filter(d=>!designs.some(x=>x.name===d.name&&x.kind===d.kind));if(nd.length){designs.push(...nd);saveDesigns();note+=` It brought ${nd.length===1?'a design':nd.length+' designs'} with it: ${nd.map(d=>d.name).join(', ')}.`}delete s.designs;
   if(s.key&&(RESERVED[s.key]||spells.some(x=>x.key===s.key))){note=` Its key ${keyName(s.key)} is already in use, so it has no key yet.`;s.key=''}

@@ -8,8 +8,10 @@ function arenaFighting(){return arenaOn()&&A.phase==='fight'}
 function respawnMode(){return!!(A&&A.mode!=='elim'&&A.mode!=='explore')}
 function arenaFrozen(){return arenaOn()&&(A.phase==='count'||A.phase==='over')}
 // ---------- built-in arenas, with sculpted land ----------
-const ARENAS=()=>BIG_ARENAS();
-function arenaByName(n){return ARENAS().find(m=>m.name===n)||ARENAS()[0]}
+// demo: one arena to pick. Lookups still know every arena, so an online match led by a full-game player stays in sync.
+const DEMO=true,DEMO_SPELLS=3;
+const ARENAS=()=>BIG_ARENAS().slice(0,1);
+function arenaByName(n){return BIG_ARENAS().find(m=>m.name===n)||ARENAS()[0]}
 function randomLook(i){const ks=Object.keys(COSTUMES),c=COSTUMES[ks[i%ks.length]];return{robe:c.robe,hat:c.hat,hs:c.hs,orb:c.orb}}
 function myLook(){const p=st&&st.p;return p?{robe:p.robe,hat:p.hat,hs:p.hs,orb:p.orb}:{robe:'#3b5bd9',hat:'#24307a',hs:'pointy',orb:'#c3a6ff'}}
 // a match against bots on this computer
